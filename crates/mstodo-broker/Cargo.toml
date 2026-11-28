@@ -1,0 +1,18 @@
+[package]
+name = "mstodo-broker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Token broker for mstodo: a hidden WebKitGTK window on the To Do page that hands over its todob2 token"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde_json = "1"
+tauri = "2"
+tauri-plugin-single-instance = "2"
+
+[features]
+# Serve the embedded ui/ files instead of a dev server; release builds need it.
+custom-protocol = ["tauri/custom-protocol"]

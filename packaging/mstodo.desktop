@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=mstodo
+GenericName=Task Manager
+Comment=Native Microsoft To Do client
+Exec=mstodo
+Icon=mstodo-rs
+Terminal=false
+Categories=Office;ProjectManagement;
+Keywords=todo;tasks;microsoft;
+StartupWMClass=mstodo
+Actions=new-todo;
+
+[Desktop Action new-todo]
+Name=New To-Do
+Exec=mstodo --new-todo

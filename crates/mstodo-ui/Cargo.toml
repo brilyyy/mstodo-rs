@@ -1,0 +1,22 @@
+[package]
+name = "mstodo-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Native Microsoft To Do client (GPUI)"
+
+[[bin]]
+name = "mstodo"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+env_logger = "0.11"
+gpui-kit = "0.11.0"
+jiff = "1"
+ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
+log = "0.4"
+mstodo-api = { path = "../mstodo-api" }
+mstodo-core = { path = "../mstodo-core" }
+notify-rust = "4"
+serde_json = "1"

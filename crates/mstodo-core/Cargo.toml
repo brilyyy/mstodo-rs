@@ -1,0 +1,16 @@
+[package]
+name = "mstodo-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "State, sync and smart lists of the native To Do client, without UI"
+
+[dependencies]
+jiff = "1"
+log = "0.4"
+mstodo-api = { path = "../mstodo-api" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Reads the `kitten themes` cache; deflate only, through the flate2 already in the tree.
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+toml = "0.8"

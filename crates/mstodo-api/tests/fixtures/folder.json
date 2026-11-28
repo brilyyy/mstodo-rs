@@ -1,0 +1,21 @@
+{
+ "ChangeKey": "ChangeKey-x",
+ "Id": "id-1",
+ "IsDefaultFolder": false,
+ "IsSharedFolder": false,
+ "IsOwner": true,
+ "Name": "[mstodo-rs test]",
+ "CreatedWithLocalId": "CreatedWithLocalId-x",
+ "OrderDateTime": "2026-11-27T13:18:44Z",
+ "SharingLink": null,
+ "ShowCompletedTasks": true,
+ "SortAscending": true,
+ "SortType": 0,
+ "ThemeBackground": "mountain",
+ "ThemeColor": "blue",
+ "ExcludeFromSuggestions": false,
+ "FolderType": null,
+ "SyncStatus": "Synced",
+ "SharingStatus": "NotShared",
+ "ParentFolderGroupId": null
+}

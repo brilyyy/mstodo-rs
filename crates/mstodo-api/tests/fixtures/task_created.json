@@ -1,0 +1,42 @@
+{
+ "Body": {
+  "Content": "<html><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\">\r\n<meta name=\"Generator\" content=\"Microsoft Exchange Server\">\r\n<!-- converted from text -->\r\n<style><!-- .EmailQuote { margin-left: 1pt; padding-left: 4pt; border-left: #800000 2px solid; } --></style></head>\r\n<body>\r\n<font size=\"2\"><span style=\"font-size:11pt;\"><div class=\"PlainText\">&nbsp;</div></span></font>\r\n</body>\r\n</html>\r\n",
+  "ContentType": "HTML"
+ },
+ "BodyLastModifiedTime": null,
+ "DueDate": null,
+ "StartDateTime": null,
+ "ChangeKey": "ChangeKey-x",
+ "CommittedDay": null,
+ "CommittedOrder": null,
+ "CompletedDateTime": null,
+ "CreatedDateTime": "2026-11-27T13:19:10.3919394Z",
+ "CreatedWithLocalId": "CreatedWithLocalId-x",
+ "DueDateTime": null,
+ "Id": "id-6",
+ "UncommittedDue": false,
+ "IsIgnored": false,
+ "IsImported": false,
+ "IsReminderOn": false,
+ "LastModifiedDateTime": "2026-11-27T13:19:10.5198776Z",
+ "OrderDateTime": "2026-11-27T13:19:08.1170000Z",
+ "ParentFolderId": "id-1",
+ "PostponedDay": null,
+ "Recurrence": null,
+ "ReminderDateTime": null,
+ "Status": "NotStarted",
+ "Subject": "[mstodo-rs test] task A",
+ "Source": null,
+ "CreatedByRequestId": "CreatedByRequestId-x",
+ "AllExtensions": null,
+ "Importance": "Normal",
+ "CreatedByUser": {
+  "Id": "id-4",
+  "PrincipalName": null,
+  "DisplayName": null,
+  "SmtpAddress": null
+ },
+ "CompletedByUser": null,
+ "Categories": [],
+ "Sensitivity": "Normal"
+}

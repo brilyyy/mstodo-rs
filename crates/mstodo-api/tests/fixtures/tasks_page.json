@@ -1,0 +1,163 @@
+{
+ "DeltaLink": "https://substrate.office.com/todob2/api/v1/next?deltatoken=TOKEN",
+ "Value": [
+  {
+   "Body": {
+    "Content": "<html>\r\n<head>\r\n<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\">\r\n</head>\r\n<body>\r\n<div>[mstodo-rs test] note</div>\r\n</body>\r\n</html>\r\n",
+    "ContentType": "HTML"
+   },
+   "BodyLastModifiedTime": "2026-11-27T13:21:05Z",
+   "DueDate": "2026-11-28",
+   "StartDateTime": null,
+   "ChangeKey": "ChangeKey-x",
+   "CommittedDay": "2026-11-27T00:00:00Z",
+   "CommittedOrder": "2026-11-27T14:29:00Z",
+   "CompletedDateTime": {
+    "DateTime": "2026-11-26T17:00:00.0000000",
+    "TimeZone": "UTC"
+   },
+   "CreatedDateTime": "2026-11-27T13:21:57.0235469Z",
+   "CreatedWithLocalId": "CreatedWithLocalId-x",
+   "DueDateTime": {
+    "DateTime": "2026-11-28T00:00:00.0000000",
+    "TimeZone": "UTC"
+   },
+   "Id": "id-2",
+   "UncommittedDue": false,
+   "IsIgnored": false,
+   "IsImported": false,
+   "IsReminderOn": false,
+   "LastModifiedDateTime": "2026-11-27T13:21:57.2323352Z",
+   "OrderDateTime": "2026-11-27T15:35:40.1170000Z",
+   "ParentFolderId": "id-1",
+   "PostponedDay": null,
+   "Recurrence": {
+    "RecurrenceType": "Weekly",
+    "CompletingWillTriggerAnotherRecurrence": false
+   },
+   "ReminderDateTime": {
+    "DateTime": "2026-11-28T02:00:00.0000000",
+    "TimeZone": "UTC"
+   },
+   "Status": "Completed",
+   "Subject": "[mstodo-rs test] task B",
+   "Source": null,
+   "CreatedByRequestId": "CreatedByRequestId-x",
+   "Subtasks": [
+    {
+     "CompletedDateTime": "2026-11-27T13:21:02.8276992Z",
+     "CreatedDateTime": "2026-11-27T13:20:51.6576095Z",
+     "Id": "id-3",
+     "OrderDateTime": "2026-11-27T13:20:49.421Z",
+     "IsCompleted": true,
+     "Subject": "[mstodo-rs test] step 1",
+     "ExternalId": null
+    }
+   ],
+   "Reminder": {
+    "ReminderType": "TimeBased",
+    "GeoFence": null,
+    "Person": null,
+    "SnoozeTimeInMinutes": 0,
+    "LastSnoozedAt": null,
+    "IsSnoozed": false,
+    "ReminderDateTime": {
+     "DateTime": "2026-11-28T02:00:00.0000000",
+     "TimeZone": "UTC"
+    },
+    "Timezone": null
+   },
+   "AllExtensions": null,
+   "Importance": "High",
+   "CreatedByUser": {
+    "Id": "id-4",
+    "PrincipalName": null,
+    "DisplayName": null,
+    "SmtpAddress": null
+   },
+   "CompletedByUser": {
+    "Id": "id-4",
+    "PrincipalName": null,
+    "DisplayName": null,
+    "SmtpAddress": null
+   },
+   "Categories": [],
+   "Sensitivity": "Normal"
+  },
+  {
+   "Body": {
+    "Content": "<html>\r\n<head>\r\n<meta http-equiv=\"Content-Type\" content=\"text/html; charset=utf-8\">\r\n</head>\r\n<body>\r\n<div>[mstodo-rs test] note</div>\r\n</body>\r\n</html>\r\n",
+    "ContentType": "HTML"
+   },
+   "BodyLastModifiedTime": "2026-11-27T13:21:05Z",
+   "DueDate": "2026-12-05",
+   "StartDateTime": null,
+   "ChangeKey": "ChangeKey-x",
+   "CommittedDay": null,
+   "CommittedOrder": null,
+   "CompletedDateTime": null,
+   "CreatedDateTime": "2026-11-27T13:19:12.2632025Z",
+   "CreatedWithLocalId": "CreatedWithLocalId-x",
+   "DueDateTime": {
+    "DateTime": "2026-12-05T00:00:00.0000000",
+    "TimeZone": "UTC"
+   },
+   "Id": "id-5",
+   "UncommittedDue": false,
+   "IsIgnored": false,
+   "IsImported": false,
+   "IsReminderOn": true,
+   "LastModifiedDateTime": "2026-11-27T13:21:57.2944544Z",
+   "OrderDateTime": "2026-11-27T15:35:40.1170000Z",
+   "ParentFolderId": "id-1",
+   "PostponedDay": null,
+   "Recurrence": {
+    "RecurrenceType": "Weekly",
+    "CompletingWillTriggerAnotherRecurrence": true
+   },
+   "ReminderDateTime": {
+    "DateTime": "2026-12-05T02:00:00.0000000",
+    "TimeZone": "UTC"
+   },
+   "Status": "NotStarted",
+   "Subject": "[mstodo-rs test] task B",
+   "Source": null,
+   "CreatedByRequestId": "CreatedByRequestId-x",
+   "Subtasks": [
+    {
+     "CompletedDateTime": "2026-11-27T13:21:02.8276992Z",
+     "CreatedDateTime": "2026-11-27T13:20:51.6576095Z",
+     "Id": "id-3",
+     "OrderDateTime": "2026-11-27T13:20:49.421Z",
+     "IsCompleted": false,
+     "Subject": "[mstodo-rs test] step 1",
+     "ExternalId": null
+    }
+   ],
+   "Reminder": {
+    "ReminderType": "TimeBased",
+    "GeoFence": null,
+    "Person": null,
+    "SnoozeTimeInMinutes": 0,
+    "LastSnoozedAt": null,
+    "IsSnoozed": false,
+    "ReminderDateTime": {
+     "DateTime": "2026-12-05T02:00:00.0000000",
+     "TimeZone": "UTC"
+    },
+    "Timezone": null
+   },
+   "AllExtensions": null,
+   "Importance": "High",
+   "CreatedByUser": {
+    "Id": "id-4",
+    "PrincipalName": null,
+    "DisplayName": null,
+    "SmtpAddress": null
+   },
+   "CompletedByUser": null,
+   "Categories": [],
+   "Sensitivity": "Normal"
+  }
+ ]
+}
