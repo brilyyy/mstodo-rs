@@ -3,9 +3,8 @@
 default:
     @just --list
 
-# Run the native GPUI client (builds the token broker first)
+# Run the native GPUI client
 native *args:
-    cargo build -p mstodo-broker
     RUST_LOG=${RUST_LOG:-info} cargo run -p mstodo-ui -- {{args}}
 
 # Format, clippy with warnings as errors, tests
@@ -15,10 +14,9 @@ check:
     cargo test
     node --check crates/mstodo-broker/ui/broker.js
 
-# Live check of the todob2 client on a throwaway list (close any running broker first)
+# Live check of the todob2 client on a throwaway list (Linux; close mstodo first)
 smoke:
-    cargo build -p mstodo-broker
-    cargo run -p mstodo-api --example smoke
+    cargo run -p mstodo-broker --example smoke
 
 # Format the code
 fmt:
@@ -26,12 +24,7 @@ fmt:
 
 # Release binary, as the package builds it
 release:
-    cargo build --release --locked -p mstodo-broker --features custom-protocol
     cargo build --release --locked -p mstodo-ui
-
-# Re-render the PNG icons from crates/mstodo-broker/icons/mstodo-rs.svg
-icons:
-    rsvg-convert -w 512 -h 512 crates/mstodo-broker/icons/mstodo-rs.svg -o crates/mstodo-broker/icons/icon.png
 
 # Build the Arch package (packaging/arch/*.pkg.tar.zst)
 package:

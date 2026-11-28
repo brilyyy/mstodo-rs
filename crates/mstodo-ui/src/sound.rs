@@ -1,4 +1,5 @@
-//! Short feedback sounds: the freedesktop theme through `canberra-gtk-play`, fire and forget.
+//! Short feedback sounds, fire and forget: the freedesktop theme through `canberra-gtk-play`
+//! (Linux), the system sounds through `afplay` (macOS).
 
 use std::process::{Command, Stdio};
 use std::sync::Once;
@@ -10,12 +11,21 @@ pub enum Sound {
 
 pub fn play(sound: Sound) {
     static MISSING: Once = Once::new();
-    let id = match sound {
-        Sound::Created => "message-new-instant",
-        Sound::Completed => "complete",
+    #[cfg(target_os = "macos")]
+    let (program, args) = match sound {
+        Sound::Created => ("afplay", ["/System/Library/Sounds/Pop.aiff"].as_slice()),
+        Sound::Completed => ("afplay", ["/System/Library/Sounds/Glass.aiff"].as_slice()),
     };
-    let spawned = Command::new("canberra-gtk-play")
-        .args(["-i", id])
+    #[cfg(not(target_os = "macos"))]
+    let (program, args) = match sound {
+        Sound::Created => (
+            "canberra-gtk-play",
+            ["-i", "message-new-instant"].as_slice(),
+        ),
+        Sound::Completed => ("canberra-gtk-play", ["-i", "complete"].as_slice()),
+    };
+    let spawned = Command::new(program)
+        .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -27,6 +37,6 @@ pub fn play(sound: Sound) {
                 let _ = child.wait();
             });
         }
-        Err(e) => MISSING.call_once(|| log::warn!("sounds off: canberra-gtk-play: {e}")),
+        Err(e) => MISSING.call_once(|| log::warn!("sounds off: {program}: {e}")),
     }
 }

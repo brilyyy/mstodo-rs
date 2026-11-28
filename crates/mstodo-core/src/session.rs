@@ -3,7 +3,6 @@
 use crate::store::Store;
 use jiff::Timestamp;
 use mstodo_api::{Broker, Client, Error, RealtimeEvent, Result};
-use std::path::Path;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::time::Duration;
@@ -18,10 +17,13 @@ pub struct Session {
 }
 
 impl Session {
-    /// Start the broker and wait for the first token (the user may have to sign in first).
-    pub fn connect(broker_path: &Path) -> Result<Session> {
-        let broker = Broker::spawn(broker_path)?;
-        let auth = broker.next(Duration::from_secs(15 * 60))?;
+    /// Wait for the first token of the page (the user may have to sign in first). On failure the
+    /// broker comes back, so a retry reuses the same page instead of opening another.
+    pub fn connect(broker: Broker) -> std::result::Result<Session, (Error, Broker)> {
+        let auth = match broker.next(Duration::from_secs(15 * 60)) {
+            Ok(auth) => auth,
+            Err(e) => return Err((e, broker)),
+        };
         let exp = AtomicI64::new(auth.exp);
         Ok(Session {
             client: Client::new(auth),

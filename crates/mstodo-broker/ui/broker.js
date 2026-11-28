@@ -1,17 +1,29 @@
-// Injected into the broker window (mstodo-broker, ADR-018).
-// Watches the To Do page's own requests to todob2 and hands their bearer token to the app.
+// Injected into the To Do page by mstodo-broker (ADR-027), main frame only.
+// Watches the page's own requests to todob2 and hands their bearer token to the app.
 (() => {
   const HOSTS = ["to-do.live.com", "to-do.office.com"];
   if (!HOSTS.includes(location.hostname) || window.__mstodoBroker) return;
   window.__mstodoBroker = true;
 
   const TARGET = "substrate.office.com/todob2/";
+  const IDLE_MS = 10000;
+  const post = (message) => {
+    try {
+      window.ipc.postMessage(JSON.stringify(message));
+    } catch (e) {
+      console.error("mstodo broker:", e);
+    }
+  };
+  const log = (message) => post({ kind: "log", message });
   let last = "";
-  const log = (message) =>
-    window.__TAURI_INTERNALS__?.invoke("broker_log", { message }).catch(() => {});
   let seen = 0;
   let withToken = 0;
-  log(`hook installed on ${location.host}${location.pathname}, ipc=${!!window.__TAURI_INTERNALS__}`);
+  log(`hook installed on ${location.host}${location.pathname}, ipc=${!!window.ipc}`);
+  // A signed-out session shows a landing page ("Welcome to To Do") that waits for a click on
+  // Sign in instead of redirecting: ask the app to show the page.
+  setTimeout(() => {
+    if (withToken === 0) post({ kind: "idle" });
+  }, IDLE_MS);
   setTimeout(() => log(`after 20s: ${seen} todob2 requests, ${withToken} with a bearer token; visibility=${document.visibilityState} title=${JSON.stringify(document.title)} at ${location.host}${location.pathname}`), 20000);
   const expiry = (token) => {
     try {
@@ -30,9 +42,7 @@
     const token = auth.slice(7);
     if (token === last) return;
     last = token;
-    window.__TAURI_INTERNALS__
-      .invoke("broker_token", { token, anchor: header("x-anchormailbox") ?? "", exp: expiry(token) })
-      .catch((e) => console.error("mstodo broker:", e));
+    post({ kind: "token", token, anchor: header("x-anchormailbox") ?? "", exp: expiry(token) });
   };
 
   // Read headers without touching the request: building a new Request would consume its body.

@@ -1,1 +1,0 @@
-{"broker":{"identifier":"broker","description":"The To-Do page in the hidden broker window (mstodo-broker, ADR-018): it may only hand over the page's todob2 token.","remote":{"urls":["https://to-do.live.com/*","https://to-do.office.com/*"]},"local":true,"windows":["broker"],"permissions":["allow-broker-token","allow-broker-log"]}}

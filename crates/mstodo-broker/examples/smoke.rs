@@ -1,15 +1,17 @@
 //! Live check of every call against the real backend, on a throwaway list that is deleted at the end.
 //!
-//!     cargo build -p mstodo-broker && cargo run -p mstodo-api --example smoke
+//!     cargo run -p mstodo-broker --example smoke
 //!
-//! Needs a signed-in To Do session in mstodo-broker (it shows the sign-in window if not) and no other
-//! broker running. `MSTODO_BROKER` overrides the broker binary (default: target/debug/mstodo-broker).
+//! Linux only. Uses the app's WebKitGTK session (it shows the sign-in window if needed); close
+//! mstodo first, two processes must not share that data dir.
 //! Prints no task or list names of the account, only counts.
 
+// The checks only run on Linux, where the webview needs no app window.
+#![cfg_attr(not(target_os = "linux"), allow(dead_code, unused_imports))]
+
 use jiff::{Timestamp, ZonedDateTime};
-use mstodo_api::{Broker, Client, Task, patch};
+use mstodo_api::{Client, Task, patch};
 use std::error::Error;
-use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::Duration;
 
@@ -156,17 +158,16 @@ fn order(api: &Client, first: &str) -> Result<(), Box<dyn Error>> {
     result
 }
 
+// shortcut: Linux only; macOS needs an app window to host the webview (MacWebview::attach).
+#[cfg(not(target_os = "linux"))]
+fn main() {
+    eprintln!("smoke runs on Linux only: on macOS the webview needs the app window");
+}
+
+#[cfg(target_os = "linux")]
 fn main() -> Result<(), Box<dyn Error>> {
-    let broker_path = std::env::var_os("MSTODO_BROKER")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            let exe = std::env::current_exe().expect("current exe");
-            exe.ancestors()
-                .nth(2)
-                .expect("target/debug")
-                .join("mstodo-broker")
-        });
-    let broker = Broker::spawn(&broker_path)?;
+    env_logger::init();
+    let (_gtk, broker) = mstodo_broker::GtkBroker::start()?;
     println!("waiting for a token (sign in if a window shows up)...");
     let auth = broker.next(Duration::from_secs(300))?;
     println!(

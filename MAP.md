@@ -21,7 +21,7 @@ Reference source: `~/Dev/kuro` (commit 9803507).
 - Window position is not restored on Wayland (compositor decides).
 
 ## Out of scope
-Windows, macOS, snap/flatpak/nix packaging, Kuro config compatibility (ADR-004, ADR-005).
+Windows, snap/flatpak/nix packaging, a macOS .app bundle (macOS runs from `cargo`, ADR-027), Kuro config compatibility (ADR-004, ADR-005).
 
 ## Open questions
 - None. (Tray needs the AppIndicator GNOME extension; the user installs it.)

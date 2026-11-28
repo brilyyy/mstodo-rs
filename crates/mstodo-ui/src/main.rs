@@ -5,6 +5,7 @@ mod assets;
 mod instance;
 mod keys;
 mod look;
+mod signin;
 mod sound;
 mod titles;
 mod tray;
@@ -13,16 +14,6 @@ use gpui_kit::component::{Theme, TitleBar};
 use gpui_kit::*;
 use instance::Command;
 use mstodo_core::window_state;
-use std::path::PathBuf;
-
-/// The token broker ships next to this binary (target/debug, /usr/bin); else look it up in PATH.
-fn broker_path() -> PathBuf {
-    std::env::current_exe()
-        .map(|exe| exe.with_file_name("mstodo-broker"))
-        .ok()
-        .filter(|p| p.exists())
-        .unwrap_or_else(|| PathBuf::from("mstodo-broker"))
-}
 
 /// The saved size, kept inside the display and above the layout's minimum; centered by the compositor.
 fn window_bounds(cx: &App) -> WindowBounds {
@@ -63,6 +54,8 @@ fn main() {
 
     application().with_assets(assets::AppAssets).run(move |cx| {
         gpui_kit::init(cx);
+        #[cfg(all(target_os = "macos", not(debug_assertions)))]
+        assets::set_dock_icon();
         Theme::sync_system_appearance(None, cx);
         // GNOME draws no server-side decorations: the app's TitleBar draws them (drag, buttons).
         let options = WindowOptions {
@@ -81,14 +74,14 @@ fn main() {
         let channels = app::Channels {
             commands,
             tray: tray_rx,
-            broker: broker_path(),
         };
-        open_window(options, cx, move |window, cx| {
+        let (main, _) = open_window(options, cx, move |window, cx| {
             cx.new(|cx| app::TodoApp::new(channels, window, cx))
         })
         .expect("open the window");
-        cx.on_window_closed(|cx, _| {
-            if cx.windows().is_empty() {
+        // The sign-in window (macOS) must not keep the app alive without its main window.
+        cx.on_window_closed(move |cx, id| {
+            if id == main.window_id() || cx.windows().is_empty() {
                 cx.quit();
             }
         })

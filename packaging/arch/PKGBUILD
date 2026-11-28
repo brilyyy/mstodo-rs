@@ -1,8 +1,8 @@
 # Local package of this checkout: cd packaging/arch && makepkg -si
 pkgname=mstodo-rs
-pkgver=0.1.0
-pkgrel=2
-pkgdesc="Native Microsoft To Do client (GPUI) with its token broker"
+pkgver=0.3.1
+pkgrel=1
+pkgdesc="Native Microsoft To Do client (GPUI)"
 arch=('x86_64')
 license=('MIT')
 # mstodo (GPUI) needs a Vulkan driver too, e.g. vulkan-radeon, vulkan-intel or nvidia-utils.
@@ -18,23 +18,18 @@ _root="$startdir/../.."
 
 build() {
   cd "$_root"
-  # custom-protocol serves the embedded ui/ files, as `tauri build` would.
-  cargo build --release --locked -p mstodo-broker --features custom-protocol
   cargo build --release --locked -p mstodo-ui
 }
 
 check() {
   cd "$_root"
-  cargo test --release --locked -p mstodo-broker --features custom-protocol
-  cargo test --release --locked -p mstodo-api -p mstodo-core -p mstodo-ui
+  cargo test --release --locked -p mstodo-api -p mstodo-core -p mstodo-broker -p mstodo-ui
 }
 
 package() {
   cd "$_root"
-  install -Dm755 target/release/mstodo-broker "$pkgdir/usr/bin/mstodo-broker"
   install -Dm755 target/release/mstodo "$pkgdir/usr/bin/mstodo"
   install -Dm644 packaging/mstodo.desktop "$pkgdir/usr/share/applications/mstodo.desktop"
-  install -Dm644 crates/mstodo-broker/icons/mstodo-rs.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/mstodo-rs.svg"
-  install -Dm644 crates/mstodo-broker/icons/icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/mstodo-rs.png"
+  install -Dm644 crates/mstodo-ui/assets/mstodo.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/mstodo-rs.png"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

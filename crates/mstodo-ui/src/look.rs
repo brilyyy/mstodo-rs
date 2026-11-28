@@ -182,6 +182,12 @@ pub fn apply(settings: &UiSettings, focused: bool, window: &mut Window, cx: &mut
     });
 }
 
+/// Panels coming in (detail pane, drawer): short and decelerating. GPUI skips it when the
+/// system asks for reduced motion.
+pub fn slide() -> Animation {
+    Animation::new(std::time::Duration::from_millis(180)).with_easing(ease_out_quint())
+}
+
 #[cfg(test)]
 mod tests {
     // Not `super::*`: GPUI's glob brings its own `test` attribute.

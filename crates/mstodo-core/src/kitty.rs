@@ -3,7 +3,8 @@
 //! Read at runtime from the user's own kitty data, never bundled: the collection mixes licenses
 //! (GPL-3.0 for the repo, per-theme MIT/GPL/CC/...), while this project is MIT. `kitten themes`
 //! keeps the whole collection in `~/.cache/kitty/kitty-themes.zip`; custom ones live in
-//! `~/.config/kitty/themes/*.conf`.
+//! `~/.config/kitty/themes/*.conf`. Without kitty's zip, the same collection is downloaded once
+//! from the URL `kitten themes` uses, into `~/.cache/mstodo-rs/kitty-themes.zip`.
 //!
 //! The output is gpui-component's theme-set JSON (`{"name", "themes": [{"name", "mode", "colors"}]}`),
 //! for `ThemeRegistry::load_themes_from_str`. Every surface color is filled from the terminal palette,
@@ -280,18 +281,65 @@ pub fn theme_set_json(themes: &[KittyTheme]) -> Option<String> {
     Some(set.to_string())
 }
 
+/// The collection `kitten themes` downloads.
+const COLLECTION_URL: &str = "https://codeload.github.com/kovidgoyal/kitty-themes/zip/master";
+
+fn env_dir(var: &str, fallback: &str) -> Option<PathBuf> {
+    std::env::var_os(var)
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(fallback)))
+}
+
 /// `~/.cache/kitty/kitty-themes.zip` (written by `kitten themes`) and `~/.config/kitty/themes`.
 pub fn default_sources() -> (Option<PathBuf>, Option<PathBuf>) {
-    let env_dir = |var: &str, fallback: &str| {
-        std::env::var_os(var)
-            .filter(|v| !v.is_empty())
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(fallback)))
-    };
     (
         env_dir("XDG_CACHE_HOME", ".cache").map(|d| d.join("kitty").join("kitty-themes.zip")),
         env_dir("XDG_CONFIG_HOME", ".config").map(|d| d.join("kitty").join("themes")),
     )
+}
+
+/// Our own copy of the collection, downloaded when kitty's is missing. Blocking: call it off the
+/// UI thread. `None` when it is not there and the download failed (offline): no kitty themes.
+// shortcut: downloaded once and never refreshed; delete the file to get new themes.
+fn downloaded_collection() -> Option<PathBuf> {
+    let path = env_dir("XDG_CACHE_HOME", ".cache")?
+        .join("mstodo-rs")
+        .join("kitty-themes.zip");
+    if path.exists() {
+        return Some(path);
+    }
+    log::info!("downloading kitty's theme collection");
+    match download(COLLECTION_URL, &path) {
+        Ok(()) => Some(path),
+        Err(e) => {
+            log::warn!("kitty themes download: {e}");
+            None
+        }
+    }
+}
+
+fn download(url: &str, to: &Path) -> std::io::Result<()> {
+    if let Some(dir) = to.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let part = to.with_extension("zip.part");
+    let response = ureq::get(url).call().map_err(std::io::Error::other)?;
+    std::io::copy(
+        &mut response.into_body().into_reader(),
+        &mut std::fs::File::create(&part)?,
+    )?;
+    keep_if_zip(&part, to)
+}
+
+/// Move `part` to `to` only if it is a readable zip: a cut-off download or an error page must
+/// not become the cache, which would never be fetched again.
+fn keep_if_zip(part: &Path, to: &Path) -> std::io::Result<()> {
+    if let Err(e) = zip::ZipArchive::new(std::fs::File::open(part)?) {
+        let _ = std::fs::remove_file(part);
+        return Err(std::io::Error::other(format!("not a zip: {e}")));
+    }
+    std::fs::rename(part, to)
 }
 
 fn stem(path: &str) -> String {
@@ -346,9 +394,10 @@ pub fn load_dir(dir: &Path) -> Vec<KittyTheme> {
         .collect()
 }
 
-/// All kitty themes on this machine, custom ones winning over same-named collection ones, by name.
+/// All kitty themes (this machine's, else the downloaded collection), custom ones winning over same-named collection ones, by name.
 pub fn load_all() -> Vec<KittyTheme> {
     let (zip, dir) = default_sources();
+    let zip = zip.filter(|p| p.exists()).or_else(downloaded_collection);
     let mut by_name = BTreeMap::new();
     for theme in zip.as_deref().map(load_zip).unwrap_or_default() {
         by_name.insert(theme.name.clone(), theme);
@@ -424,6 +473,23 @@ mod tests {
         let json = theme_set_json(&[parse_conf(DRACULA, "x")]).unwrap();
         let v: Value = serde_json::from_str(&json).unwrap();
         assert_eq!(v["themes"][0]["name"], "Dracula");
+    }
+
+    #[test]
+    fn only_a_zip_becomes_the_cache() {
+        let dir = std::env::temp_dir().join(format!("mstodo-kitty-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (part, to) = (dir.join("t.zip.part"), dir.join("t.zip"));
+        std::fs::write(&part, "<html>rate limited</html>").unwrap();
+        assert!(keep_if_zip(&part, &to).is_err());
+        assert!(!part.exists() && !to.exists());
+        // An empty but valid zip: 22-byte end-of-central-directory record.
+        let mut empty = vec![0x50, 0x4b, 0x05, 0x06];
+        empty.resize(22, 0);
+        std::fs::write(&part, empty).unwrap();
+        keep_if_zip(&part, &to).unwrap();
+        assert!(to.exists() && !part.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

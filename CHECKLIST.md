@@ -33,7 +33,7 @@ Only what the automated checks cannot reach (ADR-007). Automated: `cargo test`, 
 
 > Sections above checked the Kuro-port wrapper; superseded, the wrapper was removed (ADR-019).
 
-## Native client (N1-N5, `just smoke`, `just native`; no other mstodo-broker running)
+## Native client (N1-N5, `just smoke`, `just native`)
 - [x] `just smoke` passes end to end (token from the broker, every call, guessed undo bodies, list cleaned up); note what it prints for realtime events
 - [ ] `just native`: first start shows the sign-in window only when the session expired; tasks appear
 - [ ] Lists, counts and tasks match the web app (default list, custom lists, Assigned to me, Flagged email)
@@ -49,7 +49,17 @@ Only what the automated checks cannot reach (ADR-007). Automated: `cargo test`, 
 - [ ] Dark/light follows the system setting
 
 - [ ] After the `mstodo-tauri` → `mstodo-broker` rename: `just native` starts without a new sign-in (same WebKit data dir, identifier unchanged); sign-in appears again means the identifier changed by mistake
-- [ ] `pacman -Q` after reinstall: `mstodo-broker` and `mstodo` in /usr/bin, no `mstodo-rs` binary or desktop entry left
+- [ ] `pacman -Ql mstodo-rs` after reinstall: only `mstodo` in /usr/bin (no `mstodo-broker`, no `mstodo-rs`)
+
+## Broker without Tauri (ADR-027)
+- [ ] Linux: `just native` after the upgrade asks for no new sign-in (old data dir reused); no window shows while signed in
+- [ ] Linux: signed out, the GTK sign-in window appears; closing it and pressing "Show sign-in page" brings it back
+- [ ] macOS: one Dock icon; signed out, a "Sign in to Microsoft To Do" window opens ("Get started"), sign-in incl. MFA works by mouse and keyboard
+- [ ] macOS: after sign-in that window closes by itself, "Synced" shows, typing and Ctrl+N / j / k work in the main window; restart needs no new sign-in
+- [ ] macOS: closing the sign-in window, then "Show sign-in page" opens it again; closing the main window while it is open quits the app
+- [ ] macOS: start signed in: no sign-in window flashes; type a task title right away, letters appear
+- [ ] Themes without kitty: move `~/.cache/kitty/kitty-themes.zip` away (if any), start: the theme list fills, `~/.cache/mstodo-rs/kitty-themes.zip` exists; offline first start says the download failed
+- [ ] Token renewal: with `RENEW_BEFORE_SECS` raised locally (not committed), the log shows `refresh, reloading the page` then `new token`
 
 - [ ] List: clicking a row or its checkbox does not open the detail pane; the panel icon next to the star opens it, the open task's row stays highlighted, clicking its icon again closes it
 - [ ] List: "Tasks N" is expanded and "Completed N" collapsed on start; headers toggle; a section with no tasks is hidden; Important/Planned show only "Tasks"
@@ -75,7 +85,7 @@ Only what the automated checks cannot reach (ADR-007). Automated: `cargo test`, 
 - [ ] Font: pick another family (search works), then "Theme default"; Text size 13 and 20: the whole UI scales, rows and dialogs still fit at 360 px
 - [ ] Opacity 80% and 60%: click another window: mstodo turns see-through, text stays sharp enough and readable over a white and over a dark wallpaper or window; click back: fully opaque at once. "Off" keeps it opaque
 - [ ] Edit `ui.toml` into nonsense, restart: defaults, the file is untouched; change a setting: the broken file is kept as `ui.toml.invalid`
-- [ ] Empty states: an empty list says "No tasks in <list>" with the Ctrl+N hint; first start without a snapshot shows "Loading your lists…", and with the broker missing "Couldn't load your tasks" plus "Try again"
+- [ ] Empty states: an empty list says "No tasks in <list>" with the Ctrl+N hint; first start without a snapshot shows "Loading your lists…", and with the sign-in page failing "Couldn't load your tasks" plus "Try again"
 - [ ] Titles: add `ux: a`, `fix: b`, `chore: c`, `zzz: d`, `cek server 192.0.2.10 #ops @budi`, `123456 tiket n8n`, `see https://example.com/x and ~/Dev/a.rs`, ``run `cargo test` wip urgent``: the prefix is a tinted pill without the colon (ux magenta, fix red, chore grey, zzz some stable color), `cek ...` has no pill; #tag/@name in the accent color, 123456 in mono yellow (n8n plain), the IP, URL and path in mono cyan, code on a faint background, urgent red, wip amber; the stored title is unchanged (open the details: plain text with `ux:`)
 - [ ] Titles, themes: with a light kitty theme (a Solarized Light), a dark one (Dracula) and a low-contrast one, the pill text and every token are readable on the normal, hovered and selected row, also on a completed row (all grey, struck through, still mono where it was)
 - [ ] Titles, clicks: clicking the URL opens the browser and does not move the ring to that row; clicking a pill filters the view to that prefix (chip "ux:" under the header, section counts and Down/Up follow the filtered rows); the chip's X, Esc (with no details open) and picking another list clear it; `f` on the ringed row filters by its prefix and does nothing without one

@@ -5,24 +5,25 @@ Decided in ADR-018. Backend: the To Do web app's own API, `docs/todob2-api.md` (
 ## Crates
 | Crate | Role | Depends on |
 |---|---|---|
-| `mstodo-api` | todob2 HTTP client: models, one method per captured endpoint, PATCH body helpers, paging, `/realtime` SSE lines, token broker client. No UI | ureq, serde, uuid, thiserror |
+| `mstodo-api` | todob2 HTTP client: models, one method per captured endpoint, PATCH body helpers, paging, `/realtime` SSE lines, the `Broker` token feed (channels). No UI | ureq, serde, uuid, thiserror |
 | `mstodo-core` | App state without GPUI: store, smart lists (My Day, Important, Planned), sync, optimistic edits with rollback, offline snapshot, 401 retry | mstodo-api, jiff, anyhow |
-| `mstodo-ui` | GPUI app, binary `mstodo`: sidebar, task list, detail pane, settings dialog, reminders, tray, single instance | mstodo-core, gpui-kit, notify-rust, ksni |
-| `mstodo-broker` | Binary `mstodo-broker`: the login/token source for the native client (hidden WebKitGTK window, no other UI) | tauri |
+| `mstodo-ui` | GPUI app, binary `mstodo`: sidebar, task list, detail pane, settings dialog, reminders, tray, single instance | mstodo-core, mstodo-broker, gpui-kit, notify-rust, ksni |
+| `mstodo-broker` | Library: the To Do page that signs in and hands over tokens (ADR-027). macOS: WKWebView inside the app window; Linux: WebKitGTK on its own GTK thread | wry, gtk (Linux) |
 
 ## Token flow
 ```
-mstodo (GPUI) ──spawns──▶ mstodo-broker
-                            hidden WebKitGTK window on to-do.office.com (MSTODO_TODO_URL overrides), existing login session
-                            injected script hooks fetch/XHR to substrate.office.com/todob2
-  ◀── stdout JSON lines ──  {"token": "...", "anchor": "...", "exp": <unix>}
-  ── stdin "refresh" ────▶  reload the page, MSAL issues a fresh token
+mstodo (GPUI) ── one process ──────────────────────────────────────────────
+  macOS: WKWebView, 1x1 px subview of the app window; a separate sign-in window with a second webview when needed
+  Linux: WebKitGTK on thread mstodo-broker-gtk, its own window, hidden unless signing in
+    page: to-do.office.com (MSTODO_TODO_URL overrides), script hooks fetch/XHR to todob2
+    window.ipc.postMessage {"kind":"token"|"log"|"idle", ...}  ──▶  mpsc ──▶ Broker ──▶ Session
+    Broker::refresh  ──▶  reload the page, MSAL issues a fresh token
 ```
-- The token lives only in memory and in the parent/child pipe, never on disk.
-- Session expired: the broker window shows the Microsoft login, then hides again. Shown/hidden on main-frame loads only; MSAL's silent sign-in iframes must not flash it.
-- The broker opens to-do.office.com directly: to-do.live.com redirects work accounts only after the page renders, which a hidden window never does. Personal accounts: `MSTODO_TODO_URL=https://to-do.live.com/tasks/`.
-- 401 from todob2: send `refresh`, retry once.
-- The broker keeps the single-instance plugin: a second broker exits and the native client reports "is another mstodo-broker running?" (both would share one WebKit data dir). The Tauri identifier stays `dev.v0idbr.mstodo-rs` (ADR-019).
+- The token lives only in memory, never on disk. IPC is accepted only from https To Do pages.
+- The page is shown when a main-frame load finishes off the To Do hosts (Microsoft login, company ADFS, MFA), or when the page script sees no token 10 s after load (signed-out landing page with "Get started"); on Linux it goes away when the page is back on To Do or a token arrives, on macOS the sign-in window closes on its first token and the 1x1 page reloads To Do. The status line offers "Show sign-in page" after 20 s without a token.
+- macOS: WebKit freezes pages whose view is not in a visible window, so the webview is never hidden, only shrunk; background throttling is off (macOS 14+). A minimized window can still delay a renewal.
+- Linux keeps the old Tauri WebKit data dir, `~/.local/share/dev.v0idbr.mstodo-rs` (ADR-019), so no new sign-in. `instance::claim` keeps it to one process.
+- 401 from todob2: refresh, retry once.
 
 ## Sync
 - Start: show the offline snapshot (`~/.cache/mstodo-rs/snapshot.json`), then fetch every folder (paging: follow `DeltaLink` until `Value` is empty).

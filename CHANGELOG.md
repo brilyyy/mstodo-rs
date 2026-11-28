@@ -1,0 +1,36 @@
+# Changelog
+
+## 0.3.1 (2026-11-28)
+
+### Changed
+- Settings: text size and the unfocused opacity are sliders. Dragging applies at once, releasing saves.
+- The detail pane and the narrow layout's sidebar drawer slide and fade in. GPUI skips this when the system asks for reduced motion.
+- New app icon (pixel checkmark with a prompt). It is the Dock icon of macOS release builds (on a transparent margin, so it matches the size of other apps), the packaged icon on Linux (`hicolor/512x512/apps/mstodo-rs.png`; the old SVG and `just icons` are gone) and the About logo in release builds. Debug builds keep the v0idfunc logo in About.
+- Internal: `mstodo-ui`'s `app.rs` (2,500 lines) is split into `app/` modules (sync, edits, cursor, lists, settings, sidebar, task list, detail, chrome) with no behavior change.
+
+## 0.3.0 (2026-11-28)
+
+### Added
+- Themes: without `kitten themes`, kitty's theme collection is downloaded once into `~/.cache/mstodo-rs/kitty-themes.zip` (ADR-028).
+- The v0idfunc logo in the About dialog.
+
+### Fixed
+- macOS: typing in the main window works after sign-in. The hidden To Do page used to grab the keyboard when it focused its own inputs. Shortcuts still worked, letters did not.
+- The sign-in window no longer flashes on every start (silent SSO), and it closes once you are signed in.
+- macOS: sounds play through `afplay` (system Pop and Glass) instead of failing on the missing `canberra-gtk-play`.
+
+## 0.2.0 (2026-11-28)
+
+### Changed
+- The token broker no longer uses Tauri and no longer runs as a separate `mstodo-broker` process. The sign-in page now lives inside `mstodo` (ADR-027):
+  - macOS: a hidden 1x1 webview inside the app window. There is one Dock icon, and a separate "Sign in to Microsoft To Do" window opens only when you need to sign in, then closes by itself.
+  - Linux: WebKitGTK on its own thread, with a window that shows only for sign-in. It reuses the existing session, so you don't sign in again.
+- The Arch package ships only `/usr/bin/mstodo`.
+- `just smoke` now runs `cargo run -p mstodo-broker --example smoke` and works on Linux only.
+
+### Fixed
+- macOS: the app no longer hangs at "Connecting…" before sign-in. The hidden page used to be frozen by WebKit, so the login never appeared.
+- The signed-out "Welcome to To Do" page and company sign-in pages (ADFS, MFA) are now shown instead of waiting forever. The status line offers "Show sign-in page" after 20 s without a token.
+
+## 0.1.0 (2026-11-28)
+- First release: native GPUI client on the To Do web backend (ADR-017 to ADR-026). It replaces the Kuro-port Tauri wrapper.
