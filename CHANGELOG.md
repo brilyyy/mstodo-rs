@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.2 (2026-11-29)
+
+### Added
+- `just dist mac` (dmg) and `just dist linux` (tar.gz, pacman package, deb) build release packages into `dist/`.
+
+### Fixed
+- macOS: the sign-in window no longer closes before you have signed in, which made the login come back several times. It closes on a token, or once To Do has stayed open 5 s after a login page.
+- macOS: the close button hides the app (Dock icon stays, click it to bring the window back) instead of quitting. Ctrl+Q quits.
+- macOS: Ctrl+A selects all in the detail pane's inputs (it used to move to the start of the line; Cmd+A already selected).
+
 ## 0.3.1 (2026-11-28)
 
 ### Changed

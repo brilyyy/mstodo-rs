@@ -79,6 +79,16 @@ fn main() {
             cx.new(|cx| app::TodoApp::new(channels, window, cx))
         })
         .expect("open the window");
+        // macOS: the close button hides the app (the Dock icon brings it back) instead of quitting,
+        // as on any Mac app; Ctrl+Q still quits.
+        #[cfg(target_os = "macos")]
+        main.update(cx, |_, window, cx| {
+            window.on_window_should_close(cx, |_, cx| {
+                cx.hide();
+                false
+            })
+        })
+        .ok();
         // The sign-in window (macOS) must not keep the app alive without its main window.
         cx.on_window_closed(move |cx, id| {
             if id == main.window_id() || cx.windows().is_empty() {

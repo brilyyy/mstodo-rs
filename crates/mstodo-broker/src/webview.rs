@@ -49,7 +49,7 @@ fn ipc(
         }
         Some(Message::Idle) => {
             log::info!("broker: no token yet, showing the page");
-            let _ = modes.send(Mode::SignIn);
+            let _ = modes.send(Mode::Idle);
         }
         Some(Message::Log(message)) => log::info!("broker page: {message}"),
         None => log::warn!(

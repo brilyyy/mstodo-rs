@@ -5,3 +5,7 @@ packaging/arch/*.pkg.tar.*
 
 # HAR captures hold live tokens
 har/
+
+# release packages
+dist/
+.DS_Store

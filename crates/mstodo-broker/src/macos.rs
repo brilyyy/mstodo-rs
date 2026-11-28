@@ -7,7 +7,7 @@
 //! closes it and the 1x1 page loads To Do again on the shared session. Everything runs on the main thread; the webviews' callbacks only push into
 //! channels that `poll` drains.
 
-use crate::page::{self, Debounce, Mode};
+use crate::page::{self, Debounce, Mode, Settled};
 use crate::webview;
 use mstodo_api::{Auth, Broker};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -29,9 +29,8 @@ pub enum SignInWindow {
 pub struct MacWebview {
     /// The 1x1 page in the app window.
     webview: WebView,
-    /// The page in the sign-in window while it is open, its load modes, and whether it has been
-    /// off To Do (a login page) yet.
-    sign_in: Option<(WebView, Receiver<Mode>, bool)>,
+    /// The page in the sign-in window while it is open, its load modes, and what they say.
+    sign_in: Option<(WebView, Receiver<Mode>, Settled)>,
     modes: Receiver<Mode>,
     refresh: Receiver<()>,
     /// Tokens of both pages, passed on to the session's feed by `poll`.
@@ -90,17 +89,13 @@ impl MacWebview {
         if got_token {
             self.debounce.push(Mode::Keepalive, now);
         }
-        if let Some((_, modes, left_to_do)) = &mut self.sign_in {
+        if let Some((_, modes, settled)) = &mut self.sign_in {
             // Two To Do pages in one process share the work: the sign-in page may make no todob2
-            // request of its own, so coming back to To Do from a login page also means signed in.
-            let mut back = false;
+            // request of its own, so settling on To Do after a login page also means signed in.
             for mode in modes.try_iter() {
-                match mode {
-                    Mode::SignIn => *left_to_do = true,
-                    Mode::Keepalive => back |= *left_to_do,
-                }
+                settled.push(mode, now);
             }
-            if !(got_token || back) {
+            if !(got_token || settled.done(now)) {
                 return None;
             }
             log::info!("broker: signed in, closing the sign-in window");
@@ -144,7 +139,7 @@ impl MacWebview {
         let webview = page_builder(self.page_tokens_tx.clone(), mode_tx)
             .with_bounds(rect(0.0, 0.0, width, height))
             .build_as_child(window)?;
-        self.sign_in = Some((webview, modes, false));
+        self.sign_in = Some((webview, modes, Settled::default()));
         Ok(())
     }
 

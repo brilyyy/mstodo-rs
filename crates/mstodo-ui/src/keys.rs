@@ -142,5 +142,13 @@ pub fn bindings() -> (Vec<KeyBinding>, Vec<(&'static str, &'static str)>) {
     );
     add("Ctrl+,", "Settings", one("ctrl-,", CONTEXT, ShowSettings));
     add("Ctrl+Q", "Quit", one("ctrl-q", CONTEXT, Quit));
+    // The input component maps Ctrl+A to "start of line" on macOS (Emacs style) and Cmd+A to
+    // select all; here Ctrl+A selects all everywhere, as on Linux.
+    #[cfg(target_os = "macos")]
+    keys.push(KeyBinding::new(
+        "ctrl-a",
+        gpui_kit::base::input::SelectAll,
+        Some("Input"),
+    ));
     (keys, help)
 }

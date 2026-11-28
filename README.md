@@ -1,0 +1,150 @@
+<div align="center">
+
+<img src="crates/mstodo-ui/assets/mstodo.png" width="128" height="128" alt="mstodo icon: a pixel checkmark with a terminal prompt">
+
+# mstodo
+
+**Microsoft To Do, as a native desktop app you can drive from the keyboard.**
+
+Written in Rust with [GPUI](https://www.gpui.rs). No Electron, no browser tab.
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-0b0b2b?style=flat-square)](LICENSE)
+[![Rust 2024](https://img.shields.io/badge/rust-2024_edition-7c5cff?style=flat-square&logo=rust&logoColor=white)](Cargo.toml)
+[![Linux](https://img.shields.io/badge/linux-Arch_package-5ee6a8?style=flat-square&logo=archlinux&logoColor=white)](packaging/arch/PKGBUILD)
+[![macOS](https://img.shields.io/badge/macOS-from_source-8fa8ff?style=flat-square&logo=apple&logoColor=white)](#macos)
+
+</div>
+
+---
+
+```text
+> j j space      complete the third task
+> ctrl+t         add it to My Day
+> ctrl+2         jump to Important
+```
+
+mstodo talks to the same service as the To Do web app (`to-do.office.com`), so it works with
+work and school accounts where the Microsoft Graph API is blocked by the organization. Your
+lists, steps, reminders and My Day stay in sync with the phone and web apps.
+
+> [!NOTE]
+> mstodo is an unofficial client. It is not affiliated with or endorsed by Microsoft.
+
+## What it does
+
+- Smart lists (My Day, Important, Planned) and your own lists, with create, rename and delete
+- A detail pane for steps, due date, reminder, repeat, notes and My Day
+- Edits show at once and save in the background; a failed save rolls the task back
+- Changes made on other devices arrive live
+- The last synced state opens instantly, even offline
+- Reminder notifications, a tray icon on Linux, and one running instance
+- A layout that follows the window: three columns when wide, a drawer when narrow
+- Task titles are colored: a leading `word:` becomes a badge you can click to filter, and
+  `#tags`, `@names`, ticket numbers, IPs, URLs, paths and `` `code` `` stand out
+- Every theme from kitty's theme collection, plus your own, with font, text size and
+  translucency while unfocused
+
+## Keyboard
+
+Every action has a key. `Ctrl+/` shows this table inside the app.
+
+| Keys | Action |
+|---|---|
+| `Ctrl+N` | Add a task |
+| `Ctrl+L` | New list |
+| `↑` `↓` or `k` `j` | Move between tasks |
+| `Enter` | Open or close the details |
+| `Space` | Complete or reopen |
+| `Ctrl+I` or `s` | Important on or off |
+| `Ctrl+T` | Add to or remove from My Day |
+| `f` | Show only tasks with this task's prefix (`Esc` clears) |
+| `Delete` | Delete the task |
+| `Ctrl+1` … `9` | My Day, Important, Planned, then your lists |
+| `Ctrl+↑` `↓` | Previous or next list |
+| `Ctrl+R` or `F5` | Sync now |
+| `Ctrl+B` | Show or hide the lists in a narrow window |
+| `Ctrl+,` | Settings |
+| `Esc` | Leave the input, close the details |
+| `Ctrl+Q` | Quit |
+
+Two flags reach a running instance, handy for a global shortcut in your desktop:
+
+```sh
+mstodo --toggle     # bring the window up, or minimize it if it is already in front
+mstodo --new-todo   # bring it up with the new task input focused
+```
+
+## Install
+
+### Arch Linux
+
+```sh
+git clone https://github.com/brilyyy/mstodo-rs
+cd mstodo-rs
+just install        # builds the package with makepkg and installs it
+```
+
+This installs `/usr/bin/mstodo` and the app icon. Runtime dependencies: `webkit2gtk-4.1`,
+`gtk3`, `vulkan-icd-loader`, `libxkbcommon`, `wayland`, `fontconfig`. The tray icon needs a
+StatusNotifier host (on GNOME, the AppIndicator extension).
+
+### macOS
+
+There is no `.app` bundle yet. Run it from source:
+
+```sh
+just release
+./target/release/mstodo
+```
+
+## Signing in
+
+On first start a small "Sign in to Microsoft To Do" window opens with the regular Microsoft
+login, including company SSO and MFA. It closes by itself once you are in. After that, starts
+are silent.
+
+The access token lives only in memory and is never written to disk. The sign-in page runs
+inside mstodo itself (WebKitGTK on Linux, WKWebView on macOS), so there is no second app or
+browser involved.
+
+## Make it yours
+
+Settings (`Ctrl+,`) are saved to `~/.config/mstodo-rs/ui.toml`.
+
+- **Themes.** If kitty is installed, its theme collection is used; otherwise mstodo downloads
+  it once into `~/.cache/mstodo-rs/`. Your own theme JSON files go in
+  `~/.config/mstodo-rs/themes/`.
+- **Text size and opacity** are sliders that apply while you drag.
+- **Motion.** Panels slide in, unless your system asks for reduced motion.
+
+## Build from source
+
+You need a Rust toolchain and [`just`](https://github.com/casey/just). On Linux, also the
+development packages of the dependencies above.
+
+```sh
+just native      # run a debug build
+just check       # fmt, clippy with warnings as errors, tests
+just release     # optimized binary in target/release/mstodo
+```
+
+<details>
+<summary><b>How it fits together</b></summary>
+
+<br>
+
+| Crate | Role |
+|---|---|
+| `mstodo-api` | HTTP client for the To Do web backend: models, endpoints, live updates |
+| `mstodo-core` | App state without UI: store, smart lists, sync, optimistic edits, offline snapshot |
+| `mstodo-broker` | The sign-in page that hands tokens to the app |
+| `mstodo-ui` | The GPUI app, binary `mstodo` |
+
+More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), the reasons behind each choice in
+[`DECISIONS.md`](DECISIONS.md), and what changed per version in [`CHANGELOG.md`](CHANGELOG.md).
+
+</details>
+
+## License
+
+[MIT](LICENSE) © 2026 Brilyan

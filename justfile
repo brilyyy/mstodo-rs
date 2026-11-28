@@ -26,6 +26,10 @@ fmt:
 release:
     cargo build --release --locked -p mstodo-ui
 
+# Release packages into dist/: `just dist mac` (dmg, run on a Mac), `just dist linux` (tar.gz, pkg.tar.zst, deb; needs Docker)
+dist target:
+    packaging/dist-{{target}}.sh
+
 # Build the Arch package (packaging/arch/*.pkg.tar.zst)
 package:
     cd packaging/arch && makepkg -f

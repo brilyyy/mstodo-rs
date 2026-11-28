@@ -87,8 +87,11 @@ impl Dedup {
 pub enum Mode {
     /// Out of the way, still running: macOS 1x1 px in the app window, Linux a hidden window.
     Keepalive,
-    /// The user has to act on the page (sign-in, MFA, consent).
+    /// The user has to act on the page: a login page (sign-in, MFA, consent) finished loading.
     SignIn,
+    /// The To Do page got no token: the signed-out landing page, or a page still working. Wants
+    /// the user like `SignIn`, but says nothing about whether a login page was seen.
+    Idle,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,6 +116,37 @@ pub fn mode_for(load: Load, url: &str) -> Option<Mode> {
 /// login host (every start of a signed-in session) finishes there for a moment.
 pub const SHOW_AFTER: Duration = Duration::from_secs(3);
 
+/// How long a shown sign-in page must stay on To Do, after a login page, before it counts as
+/// signed in: the page needs a moment to turn the login redirect into a token, and closing it
+/// in that moment throws the login away.
+pub const SETTLE: Duration = Duration::from_secs(5);
+
+/// For a shown sign-in page without a token of its own (two To Do pages in one process share
+/// the work, so it may make no request): has it come back to To Do from a login page for good?
+#[derive(Default)]
+pub struct Settled {
+    seen_login: bool,
+    back_since: Option<Instant>,
+}
+
+impl Settled {
+    pub fn push(&mut self, mode: Mode, now: Instant) {
+        match mode {
+            Mode::SignIn => {
+                self.seen_login = true;
+                self.back_since = None;
+            }
+            Mode::Keepalive if self.seen_login => self.back_since = self.back_since.or(Some(now)),
+            Mode::Keepalive | Mode::Idle => {}
+        }
+    }
+
+    pub fn done(&self, now: Instant) -> bool {
+        self.back_since
+            .is_some_and(|t| now.duration_since(t) >= SETTLE)
+    }
+}
+
 /// Holds a `SignIn` wish until it has lasted `SHOW_AFTER`; a To Do load or a token drops it.
 #[derive(Default)]
 pub struct Debounce {
@@ -122,7 +156,7 @@ pub struct Debounce {
 impl Debounce {
     pub fn push(&mut self, mode: Mode, now: Instant) {
         match mode {
-            Mode::SignIn => self.since = self.since.or(Some(now)),
+            Mode::SignIn | Mode::Idle => self.since = self.since.or(Some(now)),
             Mode::Keepalive => self.since = None,
         }
     }
@@ -208,6 +242,26 @@ mod tests {
         d.push(Mode::SignIn, t0);
         d.push(Mode::Keepalive, t0 + Duration::from_secs(1));
         assert!(!d.due(t0 + SHOW_AFTER * 2));
+    }
+
+    #[test]
+    fn settled() {
+        let t0 = Instant::now();
+        let after = |s: u64| t0 + Duration::from_secs(s);
+        let mut w = Settled::default();
+        // The landing page: To Do loads, idle, "Get started" loads To Do again: not signed in.
+        w.push(Mode::Keepalive, t0);
+        w.push(Mode::Idle, after(10));
+        w.push(Mode::Keepalive, after(12));
+        assert!(!w.done(after(60)));
+        // Login page, then back on To Do: done once it has stayed there.
+        w.push(Mode::SignIn, after(70));
+        w.push(Mode::Keepalive, after(80));
+        assert!(!w.done(after(82)));
+        assert!(w.done(after(80) + SETTLE));
+        // Sent back to a login page (MFA): starts over.
+        w.push(Mode::SignIn, after(83));
+        assert!(!w.done(after(200)));
     }
 
     #[test]
