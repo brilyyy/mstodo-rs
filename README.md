@@ -30,6 +30,20 @@ lists, steps, reminders and My Day stay in sync with the phone and web apps.
 > [!NOTE]
 > mstodo is an unofficial client. It is not affiliated with or endorsed by Microsoft.
 
+## Screenshots
+
+<div align="center">
+
+<img src="docs/media/pin-fade.gif" width="720" alt="Pinning the window on top; it fades while another window has focus and comes back when clicked">
+
+[Watch it as a video](docs/media/pin-fade.mp4)
+
+<img src="docs/media/focused.png" width="360" alt="mstodo with focus"> <img src="docs/media/pinned-faded.png" width="360" alt="mstodo pinned and faded over an editor">
+
+<img src="docs/media/settings.png" width="520" alt="Settings: theme, font, text size and opacity">
+
+</div>
+
 ## What it does
 
 - Smart lists (My Day, Important, Planned) and your own lists, with create, rename and delete
@@ -43,6 +57,7 @@ lists, steps, reminders and My Day stay in sync with the phone and web apps.
   `#tags`, `@names`, ticket numbers, IPs, URLs, paths and `` `code` `` stand out
 - Every theme from kitty's theme collection, plus your own, with font, text size and
   translucency while unfocused
+- macOS: a pin button keeps the window on top; the opacity while unfocused goes from 0 to 100%
 
 ## Keyboard
 
