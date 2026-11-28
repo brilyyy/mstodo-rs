@@ -10,9 +10,8 @@ pub const SYSTEM: &str = "system";
 pub const LIGHT: &str = "light";
 pub const DARK: &str = "dark";
 pub const FONT_SIZES: [f32; 7] = [13., 14., 15., 16., 17., 18., 20.];
-/// Window opacity while unfocused, in percent. 100 is off. The floor keeps body text above
-/// 4.5:1 over any desktop for the default themes (ADR-022).
-pub const OPACITIES: [u8; 5] = [100, 90, 80, 70, 60];
+/// Window opacity while unfocused, in percent: 0 to 100 in steps of 5; 100 is off.
+pub const OPACITY_STEP: f32 = 5.;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -40,7 +39,7 @@ impl UiSettings {
     /// Values a hand-edited file may hold out of range, pulled back in.
     fn clamped(mut self) -> Self {
         self.font_size = self.font_size.clamp(FONT_SIZES[0], 24.);
-        self.unfocused_opacity = self.unfocused_opacity.clamp(OPACITIES[4], 100);
+        self.unfocused_opacity = self.unfocused_opacity.min(100);
         self.font = self.font.filter(|f| !f.trim().is_empty());
         self
     }
@@ -97,9 +96,9 @@ mod tests {
 
     #[test]
     fn partial_file_merges_with_defaults_and_clamps() {
-        let s = parse("theme = \"dark\"\nunfocused_opacity = 10\nfont = \" \"").unwrap();
+        let s = parse("theme = \"dark\"\nunfocused_opacity = 200\nfont = \" \"").unwrap();
         assert_eq!(s.theme, DARK);
-        assert_eq!(s.unfocused_opacity, 60);
+        assert_eq!(s.unfocused_opacity, 100);
         assert_eq!(s.font, None);
         assert_eq!(s.font_size, 16.);
         assert!(parse("font_size = \"big\"").is_err());

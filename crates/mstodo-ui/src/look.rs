@@ -90,8 +90,8 @@ pub(crate) fn hsla([r, g, b]: contrast::Rgb, a: f32) -> Hsla {
     Rgba { r, g, b, a }.into()
 }
 
-/// Apply the theme, font and, while the window is not focused, the translucency.
-pub fn apply(settings: &UiSettings, focused: bool, window: &mut Window, cx: &mut App) {
+/// Apply the theme, font and the window opacity (1 is opaque).
+pub fn apply(settings: &UiSettings, opacity: f32, window: &mut Window, cx: &mut App) {
     let registry = ThemeRegistry::global(cx);
     let (mut light, mut dark) = (
         registry.default_light_theme().clone(),
@@ -122,11 +122,6 @@ pub fn apply(settings: &UiSettings, focused: bool, window: &mut Window, cx: &mut
     theme.dark_theme = dark;
     Theme::change(mode, None, cx);
 
-    let opacity = if focused {
-        1.
-    } else {
-        f32::from(settings.unfocused_opacity) / 100.
-    };
     window.set_background_appearance(if opacity < 1. {
         WindowBackgroundAppearance::Transparent
     } else {
@@ -162,9 +157,19 @@ pub fn apply(settings: &UiSettings, focused: bool, window: &mut Window, cx: &mut
         }
 
         if opacity < 1. {
-            // What is behind the window is unknown: secondary text goes full strength.
+            // What is behind the window is unknown: secondary text matches the main text,
+            // and text fades with the surfaces so it does not drown out the window behind.
             c.muted_foreground = c.foreground;
             for color in [
+                &mut c.foreground,
+                &mut c.muted_foreground,
+                &mut c.sidebar_foreground,
+                &mut c.secondary_foreground,
+                &mut c.accent_foreground,
+                &mut c.popover_foreground,
+                &mut c.tab_foreground,
+                &mut c.tab_active_foreground,
+                &mut c.danger,
                 &mut c.background,
                 &mut c.sidebar,
                 &mut c.title_bar,
@@ -180,6 +185,37 @@ pub fn apply(settings: &UiSettings, focused: bool, window: &mut Window, cx: &mut
             }
         }
     });
+}
+
+/// macOS: keep the window above the others (or back to normal). Main thread only.
+#[cfg(target_os = "macos")]
+pub fn set_always_on_top(window: &Window, on: bool) {
+    use objc2_app_kit::{NSFloatingWindowLevel, NSNormalWindowLevel, NSView};
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let Ok(handle) = HasWindowHandle::window_handle(window) else {
+        return;
+    };
+    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
+        return;
+    };
+    // SAFETY: GPUI hands out the window's live NSView, and we are on the main thread.
+    let view = unsafe { handle.ns_view.cast::<NSView>().as_ref() };
+    if let Some(w) = view.window() {
+        w.setLevel(if on {
+            NSFloatingWindowLevel
+        } else {
+            NSNormalWindowLevel
+        });
+    }
+}
+
+/// The opacity the window should have: full while focused, the setting while not.
+pub fn target_opacity(settings: &UiSettings, focused: bool) -> f32 {
+    if focused {
+        1.
+    } else {
+        f32::from(settings.unfocused_opacity) / 100.
+    }
 }
 
 /// Panels coming in (detail pane, drawer): short and decelerating. GPUI skips it when the

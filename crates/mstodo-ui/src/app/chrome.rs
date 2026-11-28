@@ -9,6 +9,7 @@ impl TodoApp {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let open = self.drawer_open;
+        let pinned = self.pinned;
         TitleBar::new().child(
             h_flex()
                 .flex_1()
@@ -70,7 +71,34 @@ impl TodoApp {
                                 .on_click(cx.listener(|this, _, window, cx| {
                                     this.show_settings(window, cx)
                                 })),
-                        ),
+                        )
+                        .when(cfg!(target_os = "macos"), |d| {
+                            d.child(
+                                Button::new("pin")
+                                    .icon(if pinned {
+                                        assets::IconName::PinOff
+                                    } else {
+                                        assets::IconName::Pin
+                                    })
+                                    .ghost()
+                                    .small()
+                                    .selected(pinned)
+                                    .tooltip(if pinned {
+                                        "Unpin from top"
+                                    } else {
+                                        "Keep on top"
+                                    })
+                                    .accessibility_label("Keep window on top")
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.pinned = !this.pinned;
+                                        #[cfg(target_os = "macos")]
+                                        look::set_always_on_top(window, this.pinned);
+                                        #[cfg(not(target_os = "macos"))]
+                                        let _ = window;
+                                        cx.notify();
+                                    })),
+                            )
+                        }),
                 ),
         )
     }

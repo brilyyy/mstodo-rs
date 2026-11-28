@@ -19,12 +19,6 @@ impl TodoApp {
                                 .child(
                                     img(crate::assets::LOGO)
                                         .size(px(96.))
-                                        // The v0idfunc logo is round, the app icon a rounded square.
-                                        .map(|logo| if cfg!(debug_assertions) {
-                                            logo.rounded_full()
-                                        } else {
-                                            logo
-                                        })
                                         .flex_none(),
                                 )
                                 .child(
@@ -41,7 +35,7 @@ impl TodoApp {
                                                 .text_color(muted)
                                                 .child(concat!("Version ", env!("CARGO_PKG_VERSION"))),
                                         )
-                                        .child(div().text_sm().text_color(muted).child("by v0idfunc")),
+                                        .child(div().text_sm().text_color(muted).child("by brilyyy")),
                                 ),
                         )
                         .child(div().child("A native Microsoft To Do client written in Rust with GPUI."))
@@ -54,7 +48,33 @@ impl TodoApp {
     // ---- look ----
 
     pub(super) fn apply_look(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        look::apply(&self.ui, window.is_window_active(), window, cx);
+        self.fade = None;
+        self.opacity = look::target_opacity(&self.ui, window.is_window_active());
+        look::apply(&self.ui, self.opacity, window, cx);
+    }
+
+    /// Focus changed: ease the opacity to its new target instead of jumping.
+    pub(super) fn fade_look(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        const STEPS: u32 = 10;
+        let (from, to) = (
+            self.opacity,
+            look::target_opacity(&self.ui, window.is_window_active()),
+        );
+        self.fade = Some(cx.spawn_in(window, async move |this, cx| {
+            for i in 1..=STEPS {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(15))
+                    .await;
+                let t = i as f32 / STEPS as f32;
+                let done = this.update_in(cx, |this, window, cx| {
+                    this.opacity = from + (to - from) * (1. - (1. - t).powi(2));
+                    look::apply(&this.ui, this.opacity, window, cx);
+                });
+                if done.is_err() {
+                    return;
+                }
+            }
+        }));
     }
 
     /// User and kitty themes are read off the UI thread; registering them re-applies the look
@@ -240,9 +260,8 @@ impl TodoApp {
             window,
             cx,
         );
-        let opacities = ui_settings::OPACITIES;
         let opacity = self.slider(
-            (f32::from(opacities[opacities.len() - 1]), 100., 10.),
+            (0., 100., ui_settings::OPACITY_STEP),
             f32::from(ui.unfocused_opacity),
             |s, v| s.unfocused_opacity = v.round() as u8,
             window,

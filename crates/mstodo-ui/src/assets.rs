@@ -3,19 +3,13 @@
 
 use gpui_kit::{AssetSource, SharedString};
 
-gpui_kit::assets::icon_assets!(ExtraIcons, [List]);
+gpui_kit::assets::icon_assets!(ExtraIcons, [List, Pin, PinOff]);
 
 /// The app icon (512 px): the Dock icon of release builds on macOS, the packaged icon on Linux.
 pub const APP_ICON: &[u8] = include_bytes!("../assets/mstodo.png");
 
-/// The About dialog's logo: the app icon in release builds, the author's v0idfunc logo in debug
-/// builds (so a dev build is told apart at a glance).
+/// The About dialog's logo: the app icon.
 pub const LOGO: &str = "logo.png";
-const LOGO_BYTES: &[u8] = if cfg!(debug_assertions) {
-    include_bytes!("../assets/v0idfunc.png")
-} else {
-    APP_ICON
-};
 
 /// The app icon on a transparent margin (80% of the canvas): Apple's icon grid. Without it the
 /// Dock shows it larger than every other app.
@@ -47,7 +41,7 @@ pub struct AppAssets;
 impl AssetSource for AppAssets {
     fn load(&self, path: &str) -> gpui_kit::Result<Option<std::borrow::Cow<'static, [u8]>>> {
         if path == LOGO {
-            return Ok(Some(LOGO_BYTES.into()));
+            return Ok(Some(APP_ICON.into()));
         }
         if let Some(bytes) = ExtraIcons.load(path)? {
             return Ok(Some(bytes));

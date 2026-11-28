@@ -121,6 +121,11 @@ pub struct TodoApp {
     toast: Option<String>,
     /// The sidebar drawer of a narrow window is open.
     drawer_open: bool,
+    /// macOS: the window floats above the others (the pin button; not saved).
+    pinned: bool,
+    /// Opacity now on screen, and the focus fade easing it.
+    opacity: f32,
+    fade: Option<gpui_kit::Task<()>>,
     /// How many kitty themes were found; none while they load.
     kitty_themes: Option<usize>,
     /// The settings dialog's pickers; replaced each time it opens.
@@ -265,7 +270,7 @@ impl TodoApp {
                 this.on_due(event, cx)
             }),
             cx.observe_window_appearance(window, |this, window, cx| this.apply_look(window, cx)),
-            cx.observe_window_activation(window, |this, window, cx| this.apply_look(window, cx)),
+            cx.observe_window_activation(window, |this, window, cx| this.fade_look(window, cx)),
             cx.observe_window_bounds(window, |this, window, _| this.on_window_bounds(window)),
             // A theme file changed: the registry reloaded the plain theme over our font and fixes.
             cx.observe_global_in::<ThemeRegistry>(window, |this, window, cx| {
@@ -327,6 +332,9 @@ impl TodoApp {
             window_dirty: None,
             toast: None,
             drawer_open: false,
+            pinned: false,
+            opacity: 1.,
+            fade: None,
             settings_subscriptions: Vec::new(),
             kitty_themes: None,
             _subscriptions: subscriptions,

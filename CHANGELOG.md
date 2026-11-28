@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.4 (2026-11-29)
+
+### Added
+- macOS: a pin button next to Settings keeps the window on top of the others (not saved between runs).
+- The unfocused opacity goes from 0 to 100% in steps of 5 (it stopped at 60%). Text fades with the window, and the change eases in and out over 150 ms.
+
+### Changed
+- About says "by brilyyy" and shows the app icon in every build (the v0idfunc logo is gone).
+
 ## 0.3.2 (2026-11-29)
 
 ### Added
