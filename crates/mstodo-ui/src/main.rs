@@ -50,7 +50,8 @@ fn main() {
         }
     };
     let (tray_tx, tray_rx) = std::sync::mpsc::channel();
-    tray::spawn(tray_tx);
+    #[cfg_attr(not(windows), allow(unused_variables))]
+    let tray = tray::spawn(tray_tx);
 
     application().with_assets(assets::AppAssets).run(move |cx| {
         gpui_kit::init(cx);
@@ -89,7 +90,19 @@ fn main() {
             })
         })
         .ok();
-        // The sign-in window (macOS) must not keep the app alive without its main window.
+        // Windows: with a tray icon, the close button minimizes instead of quitting; the tray's Quit
+        // and Ctrl+Q still quit. Without a tray there would be no way back, so it closes.
+        #[cfg(windows)]
+        if tray {
+            main.update(cx, |_, window, cx| {
+                window.on_window_should_close(cx, |window, _| {
+                    window.minimize_window();
+                    false
+                })
+            })
+            .ok();
+        }
+        // The sign-in window (macOS, Windows) must not keep the app alive without its main window.
         cx.on_window_closed(move |cx, id| {
             if id == main.window_id() || cx.windows().is_empty() {
                 cx.quit();

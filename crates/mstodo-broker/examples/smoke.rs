@@ -158,7 +158,7 @@ fn order(api: &Client, first: &str) -> Result<(), Box<dyn Error>> {
     result
 }
 
-// shortcut: Linux only; macOS needs an app window to host the webview (MacWebview::attach).
+// shortcut: Linux only; macOS needs an app window to host the webview (ChildWebview::attach).
 #[cfg(not(target_os = "linux"))]
 fn main() {
     eprintln!("smoke runs on Linux only: on macOS the webview needs the app window");

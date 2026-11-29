@@ -1,5 +1,5 @@
 //! Short feedback sounds, fire and forget: the freedesktop theme through `canberra-gtk-play`
-//! (Linux), the system sounds through `afplay` (macOS).
+//! (Linux), the system sounds through `afplay` (macOS); none on Windows.
 
 use std::process::{Command, Stdio};
 use std::sync::Once;
@@ -16,6 +16,7 @@ pub fn play(sound: Sound) {
         Sound::Created => ("afplay", ["/System/Library/Sounds/Pop.aiff"].as_slice()),
         Sound::Completed => ("afplay", ["/System/Library/Sounds/Glass.aiff"].as_slice()),
     };
+    // shortcut: no sounds on Windows yet; a missing program is logged once. Use PlaySound or rodio.
     #[cfg(not(target_os = "macos"))]
     let (program, args) = match sound {
         Sound::Created => (

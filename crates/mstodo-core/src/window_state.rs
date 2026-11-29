@@ -3,6 +3,7 @@
 //! `$XDG_STATE_HOME/mstodo-rs/window.toml` (else `~/.local/state/...`).
 //! No position: Wayland does not tell an app where its window is, the compositor places it.
 
+use crate::paths::{self, Dir};
 use crate::snapshot::write_private;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -53,11 +54,11 @@ impl WindowState {
 }
 
 pub fn default_path() -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_STATE_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state")))?;
-    Some(base.join("mstodo-rs").join("window.toml"))
+    Some(
+        paths::base(Dir::State)?
+            .join("mstodo-rs")
+            .join("window.toml"),
+    )
 }
 
 /// A missing or unreadable file gives the defaults. It is only state: the next save replaces it.

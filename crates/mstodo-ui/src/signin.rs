@@ -1,23 +1,23 @@
 //! The To Do sign-in page that feeds the session its tokens (ADR-027), one per platform.
-//! macOS: a 1x1 webview in this window plus a sign-in window when needed. Linux: a GTK window
-//! of its own, shown only to sign in.
+//! macOS, Windows: a 1x1 webview in this window plus a sign-in window when needed. Linux: a GTK
+//! window of its own, shown only to sign in.
 
 use gpui_kit::Window;
 use mstodo_api::Broker;
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 mod imp {
     use super::*;
     use gpui_kit::{
         AnyWindowHandle, App, AppContext as _, Bounds, IntoElement, Render, TitlebarOptions,
         WindowBounds, WindowOptions, div, px, size,
     };
-    use mstodo_broker::{MacWebview, SignInWindow};
+    use mstodo_broker::{ChildWebview, SignInWindow};
 
     const SIZE: (f32, f32) = (480., 720.);
 
     pub struct SignIn {
-        mac: MacWebview,
+        mac: ChildWebview,
         window: Option<AnyWindowHandle>,
     }
 
@@ -32,7 +32,7 @@ mod imp {
 
     impl SignIn {
         pub fn new(window: &Window) -> Result<(SignIn, Broker), String> {
-            MacWebview::attach(window)
+            ChildWebview::attach(window)
                 .map(|(mac, broker)| (SignIn { mac, window: None }, broker))
                 .map_err(|e| e.to_string())
         }
@@ -122,7 +122,7 @@ mod imp {
     }
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 mod imp {
     use super::*;
 

@@ -1,9 +1,11 @@
-//! Single instance over a Unix socket. A second `mstodo [--toggle|--new-todo]` hands its command to
+//! Single instance over a Unix socket (a loopback TCP port on Windows). A second `mstodo [--toggle|--new-todo]` hands its command to
 //! the running one and exits; GNOME keybindings call these flags (ADR-010).
 
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::PathBuf;
+#[cfg(windows)]
+use std::net::{TcpListener as Listener, TcpStream as Stream};
+#[cfg(unix)]
+use std::os::unix::net::{UnixListener as Listener, UnixStream as Stream};
 use std::sync::mpsc::{Receiver, channel};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,24 +41,46 @@ impl Command {
     }
 }
 
-fn socket_path() -> PathBuf {
+#[cfg(unix)]
+fn socket_path() -> std::path::PathBuf {
     match std::env::var_os("XDG_RUNTIME_DIR").filter(|v| !v.is_empty()) {
-        Some(dir) => PathBuf::from(dir).join("mstodo.sock"),
+        Some(dir) => std::path::PathBuf::from(dir).join("mstodo.sock"),
         // shortcut: /tmp fallback is shared; fine on systemd desktops, which always set XDG_RUNTIME_DIR.
         None => std::env::temp_dir().join(format!("mstodo-{}.sock", std::process::id())),
     }
 }
 
+// shortcut: a fixed loopback port that any local user can reach; they can only show or toggle the
+// window. Upgrade to a named pipe with an owner-only ACL if that matters.
+#[cfg(windows)]
+const ADDR: (&str, u16) = ("127.0.0.1", 47836);
+
+fn connect() -> std::io::Result<Stream> {
+    #[cfg(unix)]
+    return Stream::connect(socket_path());
+    #[cfg(windows)]
+    return Stream::connect(ADDR);
+}
+
+fn bind() -> std::io::Result<Listener> {
+    #[cfg(unix)]
+    {
+        // Nobody answered: a stale socket from a crash.
+        let path = socket_path();
+        let _ = std::fs::remove_file(&path);
+        Listener::bind(path)
+    }
+    #[cfg(windows)]
+    Listener::bind(ADDR)
+}
+
 /// `Some(receiver)` when this is the first instance; `None` after forwarding `command` to it.
 pub fn claim(command: Command) -> std::io::Result<Option<Receiver<Command>>> {
-    let path = socket_path();
-    if let Ok(mut stream) = UnixStream::connect(&path) {
+    if let Ok(mut stream) = connect() {
         writeln!(stream, "{}", command.name())?;
         return Ok(None);
     }
-    // Nobody answers: a stale socket from a crash.
-    let _ = std::fs::remove_file(&path);
-    let listener = UnixListener::bind(&path)?;
+    let listener = bind()?;
     let (tx, rx) = channel();
     std::thread::spawn(move || {
         for stream in listener.incoming().map_while(Result::ok) {

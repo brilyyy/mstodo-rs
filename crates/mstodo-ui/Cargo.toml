@@ -14,13 +14,19 @@ anyhow = "1"
 env_logger = "0.11"
 gpui-kit = "0.11.0"
 jiff = "1"
-ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
 log = "0.4"
 mstodo-api = { path = "../mstodo-api" }
 mstodo-broker = { path = "../mstodo-broker" }
 mstodo-core = { path = "../mstodo-core" }
 notify-rust = "4"
 serde_json = "1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
+
+[target.'cfg(windows)'.dependencies]
+png = "0.18"
+tray-icon = { version = "0.25", default-features = false }
 
 # Release builds set the Dock icon (no .app bundle carries one); all three are already in the tree.
 [target.'cfg(target_os = "macos")'.dependencies]

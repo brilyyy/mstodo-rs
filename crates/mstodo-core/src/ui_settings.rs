@@ -1,6 +1,7 @@
 //! Look of the window, set in the settings dialog: theme, font, translucency while unfocused.
 //! Kept in `$XDG_CONFIG_HOME/mstodo-rs/ui.toml`; user themes in `.../mstodo-rs/themes/*.json`.
 
+use crate::paths::{self, Dir};
 use crate::snapshot::write_private;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -49,11 +50,7 @@ impl UiSettings {
 }
 
 fn config_dir() -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-    Some(base.join("mstodo-rs"))
+    Some(paths::base(Dir::Config)?.join("mstodo-rs"))
 }
 
 pub fn default_path() -> Option<PathBuf> {
@@ -95,7 +92,6 @@ pub fn save(path: &Path, settings: &UiSettings) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::fs::PermissionsExt;
 
     #[test]
     fn partial_file_merges_with_defaults_and_clamps() {
@@ -122,8 +118,14 @@ mod tests {
         };
         save(&path, &custom).unwrap();
         assert_eq!(load(&path), custom);
-        let mode = fs::metadata(&path).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o600);
+        #[cfg(unix)]
+        {
+            let perms = fs::metadata(&path).unwrap().permissions();
+            assert_eq!(
+                std::os::unix::fs::PermissionsExt::mode(&perms) & 0o777,
+                0o600
+            );
+        }
 
         fs::write(&path, "theme = [").unwrap();
         assert_eq!(load(&path), UiSettings::default());

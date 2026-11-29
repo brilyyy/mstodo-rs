@@ -1,6 +1,6 @@
-//! macOS: WKWebViews in the app process (ADR-027).
+//! macOS and Windows: webviews in the app process (ADR-027).
 //!
-//! WebKit freezes a page whose view is not in a visible window, so the page that hands over
+//! WebKit (and WebView2) freeze a page whose view is not in a visible window, so the page that hands over
 //! tokens is never hidden: it sits as a 1x1 px subview of the app window. When it needs the
 //! user (a login page, the signed-out landing page) for `SHOW_AFTER`, the app opens a sign-in
 //! window with a second webview; a token, or that page coming back to To Do from a login page,
@@ -12,11 +12,15 @@ use crate::webview;
 use mstodo_api::{Auth, Broker};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Instant;
+#[cfg(target_os = "macos")]
+use wry::WebViewExtMacOS;
 use wry::dpi::{LogicalPosition, LogicalSize};
 use wry::raw_window_handle::HasWindowHandle;
-use wry::{BackgroundThrottlingPolicy, Rect, WebView, WebViewBuilder, WebViewExtMacOS};
+use wry::{BackgroundThrottlingPolicy, Rect, WebView, WebViewBuilder};
 
-/// The To Do web app checks the browser; a bare WKWebView UA lacks Safari's tokens.
+/// The To Do web app checks the browser; a bare WKWebView UA lacks Safari's tokens. WebView2's own
+/// UA is Edge's, which To Do accepts.
+#[cfg(target_os = "macos")]
 const USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15";
 
 /// What the app should do with the sign-in window.
@@ -26,7 +30,7 @@ pub enum SignInWindow {
     Close,
 }
 
-pub struct MacWebview {
+pub struct ChildWebview {
     /// The 1x1 page in the app window.
     webview: WebView,
     /// The page in the sign-in window while it is open, its load modes, and what they say.
@@ -41,9 +45,9 @@ pub struct MacWebview {
     revealed: bool,
 }
 
-impl MacWebview {
+impl ChildWebview {
     /// Attach to `parent` (the app window) and start loading To Do. Main thread only.
-    pub fn attach(parent: &impl HasWindowHandle) -> wry::Result<(MacWebview, Broker)> {
+    pub fn attach(parent: &impl HasWindowHandle) -> wry::Result<(ChildWebview, Broker)> {
         let (token_tx, token_rx) = channel();
         let (page_tokens_tx, page_tokens) = channel();
         let (refresh_tx, refresh_rx) = channel();
@@ -53,7 +57,7 @@ impl MacWebview {
             // macOS 14+: keep timers running while the app window is minimized or covered.
             .with_background_throttling(BackgroundThrottlingPolicy::Disabled)
             .build_as_child(parent)?;
-        let mac = MacWebview {
+        let mac = ChildWebview {
             webview,
             sign_in: None,
             modes: mode_rx,
@@ -76,6 +80,7 @@ impl MacWebview {
                 log::warn!("broker: reload: {e}");
             }
         }
+        #[cfg(target_os = "macos")]
         self.keep_keyboard_off_page();
         let mut got_token = false;
         for auth in self.page_tokens.try_iter() {
@@ -112,6 +117,9 @@ impl MacWebview {
 
     /// The To Do page focuses its own inputs and WebKit then makes the 1x1 view the app window's
     /// first responder: shortcuts still reach GPUI (key equivalents), typed text would not.
+    // shortcut: macOS only; on Windows a page focusing its own input may take the keyboard from the
+    // app window. Check on a Windows machine before adding a fix.
+    #[cfg(target_os = "macos")]
     fn keep_keyboard_off_page(&self) {
         let Some(responder) = self.webview.ns_window().firstResponder() else {
             return;
@@ -150,7 +158,10 @@ impl MacWebview {
 }
 
 fn page_builder<'a>(tokens: Sender<Auth>, modes: Sender<Mode>) -> WebViewBuilder<'a> {
-    webview::to_do(WebViewBuilder::new(), tokens, modes).with_user_agent(USER_AGENT)
+    let builder = webview::to_do(WebViewBuilder::new(), tokens, modes);
+    #[cfg(target_os = "macos")]
+    let builder = builder.with_user_agent(USER_AGENT);
+    builder
 }
 
 fn rect(x: f64, y: f64, w: f64, h: f64) -> Rect {

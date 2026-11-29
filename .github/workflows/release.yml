@@ -18,15 +18,21 @@ jobs:
             target: mac
           - os: ubuntu-latest
             target: linux
+          - os: windows-latest
+            target: windows
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-        if: matrix.target == 'mac'
+        if: matrix.target != 'linux'
       - uses: Swatinem/rust-cache@v2
-        if: matrix.target == 'mac'
+        if: matrix.target != 'linux'
       # dist-linux.sh builds inside a Debian container, so Linux needs only Docker.
       - run: packaging/dist-${{ matrix.target }}.sh
+        if: matrix.target != 'windows'
+      - run: packaging/dist-windows.ps1
+        if: matrix.target == 'windows'
+        shell: pwsh
       - uses: actions/upload-artifact@v4
         with:
           name: mstodo-${{ matrix.target }}

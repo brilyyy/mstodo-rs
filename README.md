@@ -12,6 +12,7 @@ Written in Rust with [GPUI](https://www.gpui.rs). No Electron, no browser tab.
 [![Rust 2024](https://img.shields.io/badge/rust-2024_edition-7c5cff?style=flat-square&logo=rust&logoColor=white)](Cargo.toml)
 [![Linux](https://img.shields.io/badge/linux-Arch_package-5ee6a8?style=flat-square&logo=archlinux&logoColor=white)](packaging/arch/PKGBUILD)
 [![macOS](https://img.shields.io/badge/macOS-from_source-8fa8ff?style=flat-square&logo=apple&logoColor=white)](#macos)
+[![Windows](https://img.shields.io/badge/windows-zip_(untested)-7cc4ff?style=flat-square&logo=windows&logoColor=white)](#windows)
 
 </div>
 
@@ -112,6 +113,14 @@ just release
 ./target/release/mstodo
 ```
 
+### Windows
+
+Unzip `mstodo-VERSION-windows-x86_64.zip` and run `mstodo.exe`. It needs the WebView2 runtime
+(already on Windows 11 and current Windows 10). Closing the window minimizes it to the tray; use
+the tray menu or `Ctrl+Q` to quit. Settings and data live under `%APPDATA%\mstodo-rs` and
+`%LOCALAPPDATA%\mstodo-rs`. This port is new and untested on real machines: no sounds yet, and
+the app has no icon of its own in Explorer.
+
 ## Signing in
 
 On first start a small "Sign in to Microsoft To Do" window opens with the regular Microsoft
@@ -119,12 +128,12 @@ login, including company SSO and MFA. It closes by itself once you are in. After
 are silent.
 
 The access token lives only in memory and is never written to disk. The sign-in page runs
-inside mstodo itself (WebKitGTK on Linux, WKWebView on macOS), so there is no second app or
+inside mstodo itself (WebKitGTK on Linux, WKWebView on macOS, WebView2 on Windows), so there is no second app or
 browser involved.
 
 ## Make it yours
 
-Settings (`Ctrl+,`) are saved to `~/.config/mstodo-rs/ui.toml`.
+Settings (`Ctrl+,`) are saved to `~/.config/mstodo-rs/ui.toml`. **Default list** picks the list shown at startup (My Day unless you change it; a deleted list falls back to My Day).
 
 - **Themes.** If kitty is installed, its theme collection is used; otherwise mstodo downloads
   it once into `~/.cache/mstodo-rs/`. Your own theme JSON files go in

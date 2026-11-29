@@ -30,6 +30,10 @@ release:
 dist target:
     packaging/dist-{{target}}.sh
 
+# Windows zip into dist/ (run on Windows, PowerShell 7)
+dist-windows:
+    pwsh packaging/dist-windows.ps1
+
 # Build the Arch package (packaging/arch/*.pkg.tar.zst)
 package:
     cd packaging/arch && makepkg -f

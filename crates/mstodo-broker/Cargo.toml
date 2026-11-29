@@ -3,7 +3,7 @@ name = "mstodo-broker"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "The To Do page that hands over its todob2 token: WKWebView in the app window (macOS), WebKitGTK on a GTK thread (Linux)"
+description = "The To Do page that hands over its todob2 token: WKWebView or WebView2 in the app window (macOS, Windows), WebKitGTK on a GTK thread (Linux)"
 
 [dependencies]
 log = "0.4"
@@ -11,7 +11,7 @@ mstodo-api = { path = "../mstodo-api" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
-[target.'cfg(target_os = "macos")'.dependencies]
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
 wry = { version = "0.57", default-features = false, features = ["os-webview"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]

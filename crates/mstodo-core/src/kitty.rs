@@ -10,6 +10,7 @@
 //! for `ThemeRegistry::load_themes_from_str`. Every surface color is filled from the terminal palette,
 //! since a key left out falls back to gpui-component's gray default and would clash.
 
+use crate::paths::{self, Dir};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -284,18 +285,11 @@ pub fn theme_set_json(themes: &[KittyTheme]) -> Option<String> {
 /// The collection `kitten themes` downloads.
 const COLLECTION_URL: &str = "https://codeload.github.com/kovidgoyal/kitty-themes/zip/master";
 
-fn env_dir(var: &str, fallback: &str) -> Option<PathBuf> {
-    std::env::var_os(var)
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(fallback)))
-}
-
 /// `~/.cache/kitty/kitty-themes.zip` (written by `kitten themes`) and `~/.config/kitty/themes`.
 pub fn default_sources() -> (Option<PathBuf>, Option<PathBuf>) {
     (
-        env_dir("XDG_CACHE_HOME", ".cache").map(|d| d.join("kitty").join("kitty-themes.zip")),
-        env_dir("XDG_CONFIG_HOME", ".config").map(|d| d.join("kitty").join("themes")),
+        paths::base(Dir::Cache).map(|d| d.join("kitty").join("kitty-themes.zip")),
+        paths::base(Dir::Config).map(|d| d.join("kitty").join("themes")),
     )
 }
 
@@ -303,7 +297,7 @@ pub fn default_sources() -> (Option<PathBuf>, Option<PathBuf>) {
 /// UI thread. `None` when it is not there and the download failed (offline): no kitty themes.
 // shortcut: downloaded once and never refreshed; delete the file to get new themes.
 fn downloaded_collection() -> Option<PathBuf> {
-    let path = env_dir("XDG_CACHE_HOME", ".cache")?
+    let path = paths::base(Dir::Cache)?
         .join("mstodo-rs")
         .join("kitty-themes.zip");
     if path.exists() {

@@ -7,6 +7,7 @@ pub mod kitty;
 pub mod nav;
 pub mod note;
 pub mod order;
+pub mod paths;
 pub mod pending;
 pub mod session;
 pub mod snapshot;
