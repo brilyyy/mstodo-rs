@@ -242,10 +242,39 @@ impl TodoApp {
                 .filter(|name| !name.starts_with('.'))
                 .map(|name| (name.clone().into(), Some(name))),
         );
+        let lists: Vec<(SharedString, Option<String>)> = self
+            .store
+            .nav_views()
+            .into_iter()
+            .map(|v| {
+                let label = match &v {
+                    View::MyDay => "My Day".into(),
+                    View::Important => "Important".into(),
+                    View::Planned => "Planned".into(),
+                    View::Folder(id) => self
+                        .store
+                        .folder(id)
+                        .map(|f| f.name.clone())
+                        .unwrap_or_default(),
+                };
+                (label.into(), Store::view_key(&v))
+            })
+            .collect();
         let pickers = [
             (
                 "Theme",
                 self.picker(themes, &ui.theme, true, |s, v| s.theme = v, window, cx),
+            ),
+            (
+                "Default list",
+                self.picker(
+                    lists,
+                    &ui.default_list,
+                    false,
+                    |s, v| s.default_list = v,
+                    window,
+                    cx,
+                ),
             ),
             (
                 "Font",

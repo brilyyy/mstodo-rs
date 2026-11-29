@@ -293,6 +293,8 @@ impl TodoApp {
             .as_deref()
             .and_then(snapshot::load)
             .unwrap_or_default();
+        // A first run has no snapshot yet, so a saved list is not known: My Day until the next start.
+        let view = store.view_for(ui.default_list.as_deref());
         let mut app = TodoApp {
             store,
             session: None,
@@ -300,7 +302,7 @@ impl TodoApp {
             broker,
             connecting: None,
             status,
-            view: View::MyDay,
+            view,
             selected: None,
             cursor: None,
             focus,
@@ -341,6 +343,8 @@ impl TodoApp {
         };
         app.apply_look(window, cx);
         app.load_themes(cx);
+        // Fills the list-name box when the start view is a list.
+        app.select_view(app.view.clone(), window, cx);
         app.connect(cx);
         cx.spawn_in(window, async move |this, cx| {
             loop {

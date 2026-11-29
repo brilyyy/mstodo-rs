@@ -27,6 +27,26 @@ impl Store {
             .collect()
     }
 
+    /// The view a saved `default_list` names; My Day for none, or for a list that is gone.
+    pub fn view_for(&self, key: Option<&str>) -> View {
+        match key {
+            Some("important") => View::Important,
+            Some("planned") => View::Planned,
+            Some(id) if self.folder(id).is_some() => View::Folder(id.into()),
+            _ => View::MyDay,
+        }
+    }
+
+    /// The `default_list` value that names `view`; the inverse of `view_for`.
+    pub fn view_key(view: &View) -> Option<String> {
+        match view {
+            View::MyDay => None,
+            View::Important => Some("important".into()),
+            View::Planned => Some("planned".into()),
+            View::Folder(id) => Some(id.clone()),
+        }
+    }
+
     /// The view `delta` places from `current` in the sidebar, stopping at the ends.
     pub fn view_offset(&self, current: &View, delta: isize) -> Option<View> {
         let views = self.nav_views();
@@ -84,5 +104,10 @@ mod tests {
         assert_eq!(store.view_offset(&View::MyDay, -1), Some(View::MyDay));
         assert_eq!(store.view_offset(&View::Planned, 1), Some(views[3].clone()));
         assert_eq!(store.view_offset(&views[4], 1), Some(views[4].clone()));
+
+        for v in &views {
+            assert_eq!(store.view_for(Store::view_key(v).as_deref()), *v);
+        }
+        assert_eq!(store.view_for(Some("deleted")), View::MyDay);
     }
 }

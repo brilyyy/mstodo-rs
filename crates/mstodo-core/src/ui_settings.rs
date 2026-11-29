@@ -22,6 +22,8 @@ pub struct UiSettings {
     pub font: Option<String>,
     pub font_size: f32,
     pub unfocused_opacity: u8,
+    /// The list shown at startup: `important`, `planned`, or a list id; none means My Day.
+    pub default_list: Option<String>,
 }
 
 impl Default for UiSettings {
@@ -31,6 +33,7 @@ impl Default for UiSettings {
             font: None,
             font_size: 16.,
             unfocused_opacity: 100,
+            default_list: None,
         }
     }
 }
@@ -115,6 +118,7 @@ mod tests {
             font: Some("Noto Sans".into()),
             font_size: 14.,
             unfocused_opacity: 80,
+            default_list: Some("planned".into()),
         };
         save(&path, &custom).unwrap();
         assert_eq!(load(&path), custom);
