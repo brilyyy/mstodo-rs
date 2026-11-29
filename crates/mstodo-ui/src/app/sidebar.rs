@@ -32,7 +32,7 @@ impl TodoApp {
             Status::Syncing => ("Syncing…".to_string(), false),
             Status::Synced(at) => {
                 let local = at.to_zoned_datetime(now_local().time_zone().clone());
-                (format!("Synced {}", local.strftime("%H:%M")), false)
+                (format!("● synced {}", local.strftime("%H:%M")), false)
             }
             Status::Error(e) => (e.clone(), true),
         };
@@ -80,11 +80,12 @@ impl TodoApp {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let theme = cx.theme();
-        let (accent, accent_fg, hover, muted) = (
+        let (accent, accent_fg, hover, muted, bar) = (
             theme.sidebar_accent,
             theme.sidebar_accent_foreground,
             theme.list_hover,
             theme.muted_foreground,
+            titles::legible(theme, theme.primary, 0.),
         );
         let count = self.store.count(&view, today);
         let active = self.view == view;
@@ -101,7 +102,9 @@ impl TodoApp {
             .px_2()
             .gap_2()
             .items_center()
-            .rounded_md()
+            .rounded_sm()
+            .border_l_2()
+            .border_color(if active { bar } else { transparent_black() })
             .cursor_pointer()
             .text_sm()
             .when(active, |d| {
@@ -109,14 +112,14 @@ impl TodoApp {
                     .text_color(accent_fg)
                     .font_weight(FontWeight::MEDIUM)
             })
-            .when(!active, |d| d.hover(move |s| s.bg(hover)))
-            .child(icon.small())
+            .when(!active, |d| d.text_color(muted).hover(move |s| s.bg(hover)))
+            .child(icon.small().when(active, |i| i.text_color(bar)))
             .child(div().flex_1().min_w_0().truncate().child(label))
             .when(count > 0, |d| {
                 d.child(
                     div()
                         .text_xs()
-                        .text_color(if active { accent_fg } else { muted })
+                        .text_color(if active { bar } else { muted })
                         .child(count.to_string()),
                 )
             })
@@ -185,12 +188,27 @@ impl TodoApp {
     }
 
     pub(super) fn render_sidebar(&self, today: Date, cx: &mut Context<Self>) -> impl IntoElement {
-        let (bg, fg, border) = {
+        let (bg, fg, border, muted) = {
             let t = cx.theme();
-            (t.sidebar, t.sidebar_foreground, t.sidebar_border)
+            (
+                t.sidebar,
+                t.sidebar_foreground,
+                t.sidebar_border,
+                t.muted_foreground,
+            )
         };
-        // Three groups, a rule between them: smart lists, the service's lists, the user's lists.
+        // Smart lists, then the service's and the user's lists, a rule between those two.
         let rule = || div().h(px(1.)).mx_2().my_2().bg(border);
+        let head = |text: &'static str| {
+            div()
+                .px_2()
+                .pt_3()
+                .pb_1()
+                .text_xs()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(muted)
+                .child(text)
+        };
         let smart = [
             ("My Day", IconName::Sun, View::MyDay),
             ("Important", IconName::Star, View::Important),
@@ -240,20 +258,19 @@ impl TodoApp {
                     .gap_0p5()
                     .overflow_y_scroll()
                     .track_scroll(&self.lists_scroll)
+                    .child(head("SMART"))
                     .children(smart)
-                    .child(rule())
+                    .child(head("LISTS"))
                     .children(system)
                     .when(!custom.is_empty(), |d| d.child(rule()).children(custom))
                     .vertical_scrollbar(&self.lists_scroll),
             )
             .child(
-                v_flex()
+                div()
                     .p_2()
-                    .gap_2()
                     .border_t_1()
                     .border_color(border)
-                    .child(Input::new(&self.new_list).small().prefix(IconName::Plus))
-                    .child(self.status_line(cx)),
+                    .child(Input::new(&self.new_list).small().prefix(IconName::Plus)),
             )
     }
 }

@@ -25,6 +25,15 @@ pub fn layout(width: Pixels) -> Layout {
     }
 }
 
+/// The font when neither the settings nor the theme name one: the window is a developer UI.
+#[cfg(target_os = "macos")]
+pub const MONO: &str = "Menlo";
+#[cfg(windows)]
+pub const MONO: &str = "Consolas";
+// shortcut: assumes DejaVu (on most distros); GPUI falls back to another font when it is missing.
+#[cfg(not(any(target_os = "macos", windows)))]
+pub const MONO: &str = "DejaVu Sans Mono";
+
 /// Theme-set JSON to register, each with where it came from (for the log).
 pub struct ThemeSources {
     pub sets: Vec<(String, String)>,
@@ -133,7 +142,7 @@ pub fn apply(settings: &UiSettings, opacity: f32, window: &mut Window, cx: &mut 
             .clone()
             .map(SharedString::from)
             .or(theme_font)
-            .unwrap_or_else(|| ".SystemUIFont".into());
+            .unwrap_or_else(|| MONO.into());
         theme.font_size = px(settings.font_size);
 
         let c = &mut theme.colors;

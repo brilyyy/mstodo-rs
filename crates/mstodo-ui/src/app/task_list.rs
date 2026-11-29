@@ -6,51 +6,60 @@ impl TodoApp {
     pub(super) fn render_task(
         &self,
         task: &Task,
+        number: usize,
         today: Date,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let theme = cx.theme();
-        let (muted, hover, active, list) = (
-            theme.muted_foreground,
-            theme.list_hover,
-            theme.list_active,
-            theme.secondary,
+        let (muted, hover, active) = (theme.muted_foreground, theme.list_hover, theme.list_active);
+        let (overdue_color, today_color, number_color) = (
+            titles::legible(theme, theme.danger, 0.),
+            titles::legible(theme, theme.warning, 0.),
+            titles::legible(theme, theme.primary, 0.),
         );
-        let mut meta: Vec<(String, bool)> = Vec::new();
+        // Each piece of the meta line, with its own color when it needs attention.
+        let mut meta: Vec<(String, Option<Hsla>)> = Vec::new();
         if task.committed_day.as_deref().and_then(time::day_of) == Some(today)
             && self.view != View::MyDay
         {
-            meta.push(("My Day".to_string(), false));
+            meta.push(("My Day".to_string(), None));
         }
         if !task.subtasks.is_empty() {
             let done = task.subtasks.iter().filter(|s| s.is_completed).count();
-            meta.push((format!("{done} of {}", task.subtasks.len()), false));
+            meta.push((format!("{done} of {}", task.subtasks.len()), None));
         }
         if let Some(day) = time::due_date(task) {
             let overdue = day < today && !task.is_completed();
+            let color = if overdue {
+                Some(overdue_color)
+            } else if day == today && !task.is_completed() {
+                Some(today_color)
+            } else {
+                None
+            };
             meta.push((
                 format!(
                     "{}Due {}",
                     if overdue { "Overdue · " } else { "" },
                     time::day_label(day, today)
                 ),
-                overdue,
+                color,
             ));
         }
         if task.recurrence_type().is_some() {
-            meta.push(("Repeats".into(), false));
+            meta.push(("Repeats".into(), None));
         }
         if task
             .body
             .as_ref()
             .is_some_and(|b| !note::body_text(b).is_empty())
         {
-            meta.push(("Note".into(), false));
+            meta.push(("Note".into(), None));
         }
         if self.view != View::Folder(task.parent_folder_id.clone())
             && let Some(folder) = self.store.folder(&task.parent_folder_id)
         {
-            meta.push((folder.name.clone(), false));
+            meta.push((folder.name.clone(), None));
         }
         let (id2, id3, id4, id5) = (
             task.id.clone(),
@@ -65,18 +74,25 @@ impl TodoApp {
         };
         let important = task.is_important();
         let selected = self.selected.as_deref() == Some(&task.id);
-        let overdue_color = titles::legible(theme, theme.danger, 0.);
         h_flex()
             .id(SharedString::from(format!("task-{}", task.id)))
             .w_full()
             .gap_3()
-            .px_3()
-            .py_2()
-            .rounded_md()
+            .px_2()
+            .py_1p5()
+            .rounded_sm()
             .border_2()
             .border_color(ring)
-            .bg(if selected { active } else { list })
+            .when(selected, |d| d.bg(active))
             .hover(move |s| s.bg(hover))
+            .child(
+                div()
+                    .w(px(22.))
+                    .flex_none()
+                    .text_xs()
+                    .text_color(if selected { number_color } else { muted })
+                    .child(format!("{number:02}")),
+            )
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.cursor = Some(id5.clone());
                 cx.notify();
@@ -109,13 +125,11 @@ impl TodoApp {
                         },
                     ))
                     .when(!meta.is_empty(), |d| {
-                        // Overdue gets its own color (4.5:1 on every row state), the rest stays quiet.
+                        // Overdue and due today get their own color (4.5:1 on every row state), the rest stays quiet.
                         d.child(h_flex().flex_wrap().text_xs().text_color(muted).children(
-                            meta.into_iter().enumerate().map(|(i, (text, alert))| {
+                            meta.into_iter().enumerate().map(|(i, (text, color))| {
                                 let text = if i == 0 { text } else { format!(" · {text}") };
-                                div()
-                                    .when(alert, |d| d.text_color(overdue_color))
-                                    .child(text)
+                                div().when_some(color, |d, c| d.text_color(c)).child(text)
                             }),
                         ))
                     }),
@@ -167,7 +181,7 @@ impl TodoApp {
             } else {
                 IconName::ChevronRight
             })
-            .label(format!("{label} {}", rows.len()))
+            .label(format!("{label} ({})", rows.len()))
             .ghost()
             .small()
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -242,32 +256,42 @@ impl TodoApp {
             .as_ref()
             .is_some_and(|f| writable(f) && !f.is_default_folder);
         let can_add = folder.as_ref().is_none_or(writable);
+        let (open, done) = self.sections(today);
+        let counts = format!("{} open · {} done", open.len(), done.len());
         let subtitle = match self.view {
-            View::MyDay => today.strftime("%A, %B %-d").to_string(),
-            _ => String::new(),
+            View::MyDay => format!("{} · {counts}", today.strftime("%A, %B %-d")),
+            _ => counts,
+        };
+        let (accent, muted) = {
+            let t = cx.theme();
+            (titles::legible(t, t.primary, 0.), t.muted_foreground)
+        };
+        let hash = move || {
+            div()
+                .text_color(accent)
+                .font_weight(FontWeight::BOLD)
+                .child("#")
         };
         let header = h_flex()
             .gap_2()
             .child(if editable_list {
-                div()
+                v_flex()
                     .flex_1()
-                    .child(Input::new(&self.list_name).appearance(false))
+                    .child(Input::new(&self.list_name).appearance(false).prefix(hash()))
+                    .child(div().text_sm().text_color(muted).child(subtitle))
                     .into_any_element()
             } else {
                 v_flex()
                     .flex_1()
                     .child(
-                        div()
+                        h_flex()
+                            .gap_2()
                             .text_2xl()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(self.view_title()),
+                            .font_weight(FontWeight::BOLD)
+                            .child(hash())
+                            .child(div().text_color(accent).child(self.view_title())),
                     )
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(cx.theme().muted_foreground)
-                            .child(subtitle),
-                    )
+                    .child(div().text_sm().text_color(muted).child(subtitle))
                     .into_any_element()
             })
             .when_some(folder.filter(|_| editable_list), |row, folder| {
@@ -286,14 +310,15 @@ impl TodoApp {
                         })),
                 )
             });
-        let (open, done) = self.sections(today);
         let open: Vec<_> = open
             .into_iter()
-            .map(|t| self.render_task(t, today, cx))
+            .enumerate()
+            .map(|(i, t)| self.render_task(t, i + 1, today, cx))
             .collect();
         let done: Vec<_> = done
             .into_iter()
-            .map(|t| self.render_task(t, today, cx))
+            .enumerate()
+            .map(|(i, t)| self.render_task(t, i + 1, today, cx))
             .collect();
         let (open_expanded, done_expanded) = (self.open_expanded, self.done_expanded);
         let empty = open.is_empty() && done.is_empty();
@@ -321,7 +346,15 @@ impl TodoApp {
                 )
             })
             .when(can_add, |d| {
-                d.child(Input::new(&self.new_task).prefix(IconName::Plus))
+                d.child(
+                    Input::new(&self.new_task).prefix(
+                        div()
+                            .pl_1()
+                            .text_color(accent)
+                            .font_weight(FontWeight::BOLD)
+                            .child(">"),
+                    ),
+                )
             })
             .child(
                 v_flex()
@@ -334,7 +367,7 @@ impl TodoApp {
                     .track_scroll(&self.rows_scroll)
                     .when(!open.is_empty(), |d| {
                         d.children(self.render_section(
-                            "Tasks",
+                            "tasks",
                             open,
                             open_expanded,
                             |app| &mut app.open_expanded,
@@ -343,7 +376,7 @@ impl TodoApp {
                     })
                     .when(!done.is_empty(), |d| {
                         d.children(self.render_section(
-                            "Completed",
+                            "completed",
                             done,
                             done_expanded,
                             |app| &mut app.done_expanded,
@@ -353,7 +386,5 @@ impl TodoApp {
                     .when(empty, |d| d.child(self.render_empty(can_add, cx)))
                     .vertical_scrollbar(&self.rows_scroll),
             )
-            // The sidebar, which holds the status line, is a closed drawer here.
-            .when(narrow, |d| d.child(self.status_line(cx)))
     }
 }

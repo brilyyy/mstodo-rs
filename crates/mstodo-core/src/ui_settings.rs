@@ -19,7 +19,7 @@ pub const OPACITY_STEP: f32 = 5.;
 pub struct UiSettings {
     /// `system`, `light`, `dark`, or the name of a theme from the themes directory.
     pub theme: String,
-    /// Font family; none means the theme's, else the system UI font.
+    /// Font family; none means the theme's, else a monospace font.
     pub font: Option<String>,
     pub font_size: f32,
     pub unfocused_opacity: u8,

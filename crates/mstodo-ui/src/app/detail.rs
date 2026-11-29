@@ -13,7 +13,32 @@ impl TodoApp {
     ) -> impl IntoElement {
         let this = cx.entity();
         let id = task.id.clone();
-        let muted = cx.theme().muted_foreground;
+        let (muted, border, field_bg) = {
+            let t = cx.theme();
+            (t.muted_foreground, t.border, t.background)
+        };
+        // `key:` then its control, like a front matter block.
+        let field = |key: &'static str, control: AnyElement| {
+            h_flex()
+                .gap_2()
+                .min_h(px(28.))
+                .child(
+                    div()
+                        .w(px(72.))
+                        .flex_none()
+                        .text_xs()
+                        .text_color(muted)
+                        .child(key),
+                )
+                .child(div().flex_1().min_w_0().child(control))
+        };
+        let heading = |text: &'static str| {
+            div()
+                .text_xs()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(muted)
+                .child(text)
+        };
         let in_my_day = task.committed_day.as_deref().and_then(time::day_of) == Some(today);
         let reminder = time::reminder_at(task).map(|at| {
             let local = at.to_zoned_datetime(now_local().time_zone().clone());
@@ -129,7 +154,7 @@ impl TodoApp {
                     h_flex().child(
                         Button::new("back")
                             .icon(IconName::ChevronLeft)
-                            .label("Back")
+                            .label(format!("../{}", self.view_title()))
                             .ghost()
                             .small()
                             .tooltip("Back to the list (Esc)")
@@ -178,32 +203,49 @@ impl TodoApp {
             )
             .child(
                 v_flex()
+                    .p_2()
+                    .gap_0p5()
+                    .rounded_sm()
+                    .border_1()
+                    .border_color(border)
+                    .bg(field_bg)
+                    .child(field(
+                        "my_day:",
+                        Button::new("my-day")
+                            .icon(IconName::Sun)
+                            .label(if in_my_day {
+                                "Added to My Day"
+                            } else {
+                                "Add to My Day"
+                            })
+                            .ghost()
+                            .small()
+                            .selected(in_my_day)
+                            .on_click(
+                                cx.listener(move |this, _, _, cx| this.toggle_my_day(&id_day, cx)),
+                            )
+                            .into_any_element(),
+                    ))
+                    .child(field("remind:", remind.into_any_element()))
+                    .child(field(
+                        "due:",
+                        DatePicker::new(&self.due)
+                            .placeholder("Add due date")
+                            .cleanable(true)
+                            .small()
+                            .into_any_element(),
+                    ))
+                    .child(field("repeat:", repeat_button.into_any_element())),
+            )
+            .child(heading("## steps"))
+            .child(
+                v_flex()
                     .gap_1()
                     .pl_1()
                     .children(steps)
                     .child(Input::new(&self.new_step).small().prefix(IconName::Plus)),
             )
-            .child(
-                Button::new("my-day")
-                    .icon(IconName::Sun)
-                    .label(if in_my_day {
-                        "Added to My Day"
-                    } else {
-                        "Add to My Day"
-                    })
-                    .ghost()
-                    .small()
-                    .selected(in_my_day)
-                    .on_click(cx.listener(move |this, _, _, cx| this.toggle_my_day(&id_day, cx))),
-            )
-            .child(remind)
-            .child(
-                DatePicker::new(&self.due)
-                    .placeholder("Add due date")
-                    .cleanable(true)
-                    .small(),
-            )
-            .child(repeat_button)
+            .child(heading("## note"))
             .child(
                 v_flex().gap_1().child(Textarea::new(&self.note)).child(
                     Button::new("save-note")

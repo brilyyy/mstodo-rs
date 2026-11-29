@@ -41,10 +41,15 @@ impl TodoApp {
                             )
                         })
                         .child(
-                            div()
+                            h_flex()
+                                .gap_2()
                                 .text_sm()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child("mstodo"),
+                                .child(div().font_weight(FontWeight::SEMIBOLD).child("mstodo"))
+                                .child(
+                                    div()
+                                        .text_color(cx.theme().muted_foreground)
+                                        .child(format!("~/{}", self.view_title())),
+                                ),
                         ),
                 )
                 .child(
@@ -101,6 +106,51 @@ impl TodoApp {
                         }),
                 ),
         )
+    }
+
+    /// Bottom bar like an editor's: the list as a pill, sync state, the main shortcuts.
+    pub(super) fn render_status_bar(
+        &self,
+        layout: Layout,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let t = cx.theme();
+        let (pill_bg, pill_fg, bg, border, muted) = (
+            t.primary,
+            t.primary_foreground,
+            t.title_bar,
+            t.border,
+            t.muted_foreground,
+        );
+        let hints = if layout == Layout::Narrow {
+            "Ctrl+/ help"
+        } else {
+            "j/k move  space done  enter open  s star  Ctrl+/ help"
+        };
+        h_flex()
+            .w_full()
+            .flex_none()
+            .h(px(26.))
+            .pr_2()
+            .gap_2()
+            .items_center()
+            .text_xs()
+            .bg(bg)
+            .border_t_1()
+            .border_color(border)
+            .child(
+                div()
+                    .h_full()
+                    .px_3()
+                    .flex()
+                    .items_center()
+                    .bg(pill_bg)
+                    .text_color(pill_fg)
+                    .font_weight(FontWeight::BOLD)
+                    .child(self.view_title()),
+            )
+            .child(div().flex_1().min_w_0().child(self.status_line(cx)))
+            .child(div().flex_none().text_color(muted).child(hints))
     }
 
     /// The sidebar over the content of a narrow window; a click beside it closes it.

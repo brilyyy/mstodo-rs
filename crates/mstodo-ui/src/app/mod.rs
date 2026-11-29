@@ -487,5 +487,6 @@ impl Render for TodoApp {
                         row.child(self.render_drawer(today, cx))
                     }),
             )
+            .child(self.render_status_bar(layout, cx))
     }
 }
