@@ -169,6 +169,9 @@ impl TodoApp {
         if let Some(msg) = self.toast.take() {
             window.push_notification(Notification::error(msg), cx);
         }
+        if let Some(msg) = self.info.take() {
+            window.push_notification(Notification::info(msg), cx);
+        }
         if self
             .window_dirty
             .is_some_and(|at| at.elapsed() >= Duration::from_millis(600))

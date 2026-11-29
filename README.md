@@ -62,26 +62,34 @@ lists, steps, reminders and My Day stay in sync with the phone and web apps.
 
 ## Keyboard
 
-Every action has a key. `Ctrl+/` shows this table inside the app.
+Every action has a key, vim style: letter keys act on the list, and they type while a field has focus (the status bar says `NORMAL` or `INSERT`). `?` shows this table inside the app.
 
 | Keys | Action |
 |---|---|
-| `Ctrl+N` | Add a task |
+| `Ctrl+K`, `:` or `/` | Command palette: jump to a list, run any action |
+| `Ctrl+N`, `o` or `a` | Add a task |
 | `Ctrl+L` | New list |
 | `↑` `↓` or `k` `j` | Move between tasks |
+| `g g` / `G` | First / last task |
+| `h` / `l` | Lists ◂ tasks ▸ details; on the lists, `j` `k` change the list |
 | `Enter` | Open or close the details |
-| `Space` | Complete or reopen |
+| `x` or `Space` | Complete or reopen |
+| `e` | Rename the task |
 | `Ctrl+I` or `s` | Important on or off |
-| `Ctrl+T` | Add to or remove from My Day |
+| `Ctrl+T` or `t` | Add to or remove from My Day |
+| `D` / `r` / `R` | Due date / reminder / repeat (opens the palette at those) |
 | `f` | Show only tasks with this task's prefix (`Esc` clears) |
-| `Delete` | Delete the task |
+| `d d` or `Delete` | Delete the task |
 | `Ctrl+1` … `9` | My Day, Important, Planned, then your lists |
 | `Ctrl+↑` `↓` | Previous or next list |
 | `Ctrl+R` or `F5` | Sync now |
 | `Ctrl+B` | Show or hide the lists in a narrow window |
 | `Ctrl+,` | Settings |
+| `?`, `Ctrl+/` or `F1` | This table |
 | `Esc` | Leave the input, close the details |
 | `Ctrl+Q` | Quit |
+
+At startup the app asks GitHub whether a newer release is out and shows a `⬆ vX.Y.Z` button in the status bar that downloads it. Settings › Updates turns that off; the palette's "check for updates" asks on demand.
 
 Two flags reach a running instance, handy for a global shortcut in your desktop:
 

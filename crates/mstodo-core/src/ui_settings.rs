@@ -25,6 +25,8 @@ pub struct UiSettings {
     pub unfocused_opacity: u8,
     /// The list shown at startup: `important`, `planned`, or a list id; none means My Day.
     pub default_list: Option<String>,
+    /// Look for a newer release on GitHub at startup.
+    pub check_updates: bool,
 }
 
 impl Default for UiSettings {
@@ -35,6 +37,7 @@ impl Default for UiSettings {
             font_size: 16.,
             unfocused_opacity: 100,
             default_list: None,
+            check_updates: true,
         }
     }
 }
@@ -100,6 +103,7 @@ mod tests {
         assert_eq!(s.unfocused_opacity, 100);
         assert_eq!(s.font, None);
         assert_eq!(s.font_size, 16.);
+        assert!(s.check_updates);
         assert!(parse("font_size = \"big\"").is_err());
     }
 
@@ -115,6 +119,7 @@ mod tests {
             font_size: 14.,
             unfocused_opacity: 80,
             default_list: Some("planned".into()),
+            check_updates: false,
         };
         save(&path, &custom).unwrap();
         assert_eq!(load(&path), custom);

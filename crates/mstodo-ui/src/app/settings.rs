@@ -246,19 +246,7 @@ impl TodoApp {
             .store
             .nav_views()
             .into_iter()
-            .map(|v| {
-                let label = match &v {
-                    View::MyDay => "My Day".into(),
-                    View::Important => "Important".into(),
-                    View::Planned => "Planned".into(),
-                    View::Folder(id) => self
-                        .store
-                        .folder(id)
-                        .map(|f| f.name.clone())
-                        .unwrap_or_default(),
-                };
-                (label.into(), Store::view_key(&v))
-            })
+            .map(|v| (self.title_of(&v).into(), Store::view_key(&v)))
             .collect();
         let pickers = [
             (
@@ -279,6 +267,20 @@ impl TodoApp {
             (
                 "Font",
                 self.picker(fonts, &ui.font, true, |s, v| s.font = v, window, cx),
+            ),
+            (
+                "Updates",
+                self.picker(
+                    vec![
+                        ("Check GitHub for a new version at startup".into(), true),
+                        ("Never check".into(), false),
+                    ],
+                    &ui.check_updates,
+                    false,
+                    |s, v| s.check_updates = v,
+                    window,
+                    cx,
+                ),
             ),
         ];
         let sizes = ui_settings::FONT_SIZES;

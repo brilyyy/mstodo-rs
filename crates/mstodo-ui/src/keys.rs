@@ -10,6 +10,11 @@ actions!(
         Back,
         Up,
         Down,
+        First,
+        Last,
+        PaneLeft,
+        PaneRight,
+        Rename,
         ToggleDetail,
         ToggleDone,
         ToggleImportant,
@@ -31,6 +36,11 @@ actions!(
 #[action(namespace = mstodo, no_json)]
 pub struct GoView(pub usize);
 
+/// The command palette, opened with this query (`due`, `remind`, ...); empty shows everything.
+#[derive(Clone, PartialEq, Action)]
+#[action(namespace = mstodo, no_json)]
+pub struct Palette(pub &'static str);
+
 /// Every binding is under this context, set on the window's root element.
 pub const CONTEXT: &str = "TodoApp";
 /// Keys that mean something while typing (letters, Space, arrows, Enter, Delete) only apply
@@ -49,7 +59,15 @@ pub fn bindings() -> (Vec<KeyBinding>, Vec<(&'static str, &'static str)>) {
         keys.extend(entries);
         help.push((shown, what));
     };
-    add("Ctrl+N", "Add a task", one("ctrl-n", CONTEXT, NewTask));
+    add(
+        "Ctrl+N  o  a",
+        "Add a task",
+        vec![
+            KeyBinding::new("ctrl-n", NewTask, Some(CONTEXT)),
+            KeyBinding::new("o", NewTask, Some(TASKS)),
+            KeyBinding::new("a", NewTask, Some(TASKS)),
+        ],
+    );
     add("Ctrl+L", "New list", one("ctrl-l", CONTEXT, NewList));
     add(
         "Esc",
@@ -67,15 +85,37 @@ pub fn bindings() -> (Vec<KeyBinding>, Vec<(&'static str, &'static str)>) {
         ],
     );
     add(
+        "g g  G",
+        "First / last task",
+        vec![
+            KeyBinding::new("g g", First, Some(TASKS)),
+            KeyBinding::new("shift-g", Last, Some(TASKS)),
+        ],
+    );
+    add(
+        "h  l",
+        "Lists ◂ tasks ▸ details (j/k then move between lists)",
+        vec![
+            KeyBinding::new("h", PaneLeft, Some(TASKS)),
+            KeyBinding::new("left", PaneLeft, Some(TASKS)),
+            KeyBinding::new("l", PaneRight, Some(TASKS)),
+            KeyBinding::new("right", PaneRight, Some(TASKS)),
+        ],
+    );
+    add(
         "Enter",
         "Open or close the details",
         one("enter", TASKS, ToggleDetail),
     );
     add(
-        "Space",
+        "x  Space",
         "Complete or reopen",
-        one("space", TASKS, ToggleDone),
+        vec![
+            KeyBinding::new("x", ToggleDone, Some(TASKS)),
+            KeyBinding::new("space", ToggleDone, Some(TASKS)),
+        ],
     );
+    add("e", "Rename the task", one("e", TASKS, Rename));
     add(
         "Ctrl+I  s",
         "Important on or off",
@@ -85,9 +125,30 @@ pub fn bindings() -> (Vec<KeyBinding>, Vec<(&'static str, &'static str)>) {
         ],
     );
     add(
-        "Ctrl+T",
+        "Ctrl+T  t",
         "Add to or remove from My Day",
-        one("ctrl-t", CONTEXT, ToggleMyDay),
+        vec![
+            KeyBinding::new("ctrl-t", ToggleMyDay, Some(CONTEXT)),
+            KeyBinding::new("t", ToggleMyDay, Some(TASKS)),
+        ],
+    );
+    add(
+        "D  r  R",
+        "Due date / reminder / repeat",
+        vec![
+            KeyBinding::new("shift-d", Palette("due"), Some(TASKS)),
+            KeyBinding::new("r", Palette("remind"), Some(TASKS)),
+            KeyBinding::new("shift-r", Palette("repeat"), Some(TASKS)),
+        ],
+    );
+    add(
+        "Ctrl+K  :  /",
+        "Command palette: lists and every action",
+        vec![
+            KeyBinding::new("ctrl-k", Palette(""), Some(CONTEXT)),
+            KeyBinding::new(":", Palette(""), Some(TASKS)),
+            KeyBinding::new("/", Palette(""), Some(TASKS)),
+        ],
     );
     add(
         "f",
@@ -95,9 +156,12 @@ pub fn bindings() -> (Vec<KeyBinding>, Vec<(&'static str, &'static str)>) {
         one("f", TASKS, FilterPrefix),
     );
     add(
-        "Delete",
+        "d d  Delete",
         "Delete the task",
-        one("delete", TASKS, DeleteTask),
+        vec![
+            KeyBinding::new("d d", DeleteTask, Some(TASKS)),
+            KeyBinding::new("delete", DeleteTask, Some(TASKS)),
+        ],
     );
     add(
         "Ctrl+1 … 9",
@@ -128,9 +192,10 @@ pub fn bindings() -> (Vec<KeyBinding>, Vec<(&'static str, &'static str)>) {
         ],
     );
     add(
-        "Ctrl+/  F1",
+        "?  Ctrl+/  F1",
         "This list of shortcuts",
         vec![
+            KeyBinding::new("?", ShowHelp, Some(TASKS)),
             KeyBinding::new("ctrl-/", ShowHelp, Some(CONTEXT)),
             KeyBinding::new("f1", ShowHelp, Some(CONTEXT)),
         ],

@@ -71,6 +71,9 @@ Only what the automated checks cannot reach (ADR-007). Automated: `cargo test`, 
 - [ ] Enter opens/closes the detail pane of the ringed task (the ring and the open-row highlight can differ); Esc closes the pane, then clears the ring
 - [ ] Space completes/reopens the ringed task; Ctrl+I or s toggles important; Ctrl+T toggles My Day; Delete asks first, then the ring moves to a neighbour
 - [ ] Ctrl+N focuses "Add a task", Ctrl+L "New list"; Ctrl+1..3 My Day/Important/Planned, Ctrl+4..9 the lists in sidebar order, Ctrl+Up/Down previous/next; Ctrl+R and F5 sync; Ctrl+Q quits
+- [ ] Vim keys: gg/G first/last, x done, e renames (pill shows INSERT), dd deletes after the confirm, t My Day; h opens the lists (pill LISTS, drawer in a narrow window), j/k there change the list, l returns
+- [ ] `:` / `/` / Ctrl+K open the palette; D, r, R open it filtered to due, remind, repeat; Enter runs the item, Esc clears the query then closes
+- [ ] Update check: with a newer GitHub release the status bar shows ⬆ vX.Y.Z and its click opens the .dmg / .zip (Linux: the release page); Settings › Updates "Never check" stops the request
 - [ ] Right after start, with nothing clicked, the shortcuts already work (root holds focus); after clicking an empty area of the window they still do
 - [ ] `mstodo --new-todo` and `--toggle` still work
 

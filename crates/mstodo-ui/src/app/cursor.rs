@@ -52,10 +52,75 @@ impl TodoApp {
     pub(super) fn move_cursor(&mut self, forward: bool, cx: &mut Context<Self>) {
         let rows = self.visible();
         self.cursor = nav::step(&rows, self.cursor.as_deref(), forward).cloned();
+        self.move_cursor_into_view();
+        cx.notify();
+    }
+
+    /// j/k: the next task, or the next list while the keyboard is on the lists.
+    pub(super) fn step(&mut self, forward: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.lists_focus {
+            let view = self
+                .store
+                .view_offset(&self.view, if forward { 1 } else { -1 });
+            self.go_to(view, window, cx);
+        } else {
+            self.move_cursor(forward, cx);
+        }
+    }
+
+    /// gg / G: the first or last task on screen.
+    pub(super) fn jump(&mut self, last: bool, cx: &mut Context<Self>) {
+        let rows = self.visible();
+        let pick = if last { rows.last() } else { rows.first() };
+        if let Some(id) = pick.cloned() {
+            self.cursor = Some(id);
+            self.move_cursor_into_view();
+        }
+        cx.notify();
+    }
+
+    fn move_cursor_into_view(&self) {
         if let Some(at) = self.cursor.as_deref().and_then(|id| self.child_index(id)) {
             self.rows_scroll.scroll_to_item(at);
         }
+    }
+
+    /// h: close the details, else move to the lists (the drawer in a narrow window).
+    pub(super) fn pane_left(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.selected.is_some() {
+            self.close_detail(cx);
+        } else {
+            self.lists_focus = true;
+            self.drawer_open = look::layout(window.viewport_size().width) == Layout::Narrow;
+        }
         cx.notify();
+    }
+
+    /// l: back from the lists to the tasks, else open the details of the task under the cursor.
+    pub(super) fn pane_right(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.lists_focus {
+            self.lists_focus = false;
+            self.drawer_open = false;
+            if self.cursor.is_none() {
+                self.move_cursor(true, cx);
+            }
+        } else if let Some(id) = self.cursor.clone()
+            && self.selected.as_deref() != Some(id.as_str())
+        {
+            self.select_task(&id, window, cx);
+        }
+        cx.notify();
+    }
+
+    /// e: open the details of the task under the cursor and put the caret in its name.
+    pub(super) fn rename_cursor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(id) = self.cursor.clone().or_else(|| self.selected.clone()) else {
+            return;
+        };
+        if self.selected.as_deref() != Some(id.as_str()) {
+            self.select_task(&id, window, cx);
+        }
+        self.title.update(cx, |i, cx| i.focus(window, cx));
     }
 
     pub(super) fn cursor_task(&self) -> Option<&Task> {
@@ -87,7 +152,7 @@ impl TodoApp {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(*keys),
                     )
-                    .child(div().text_color(muted).child(*what))
+                    .child(div().flex_1().min_w_0().text_color(muted).child(*what))
             });
             dialog
                 .title("Keyboard shortcuts")

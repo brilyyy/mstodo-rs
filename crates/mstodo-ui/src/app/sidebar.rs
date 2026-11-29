@@ -4,7 +4,11 @@ use super::*;
 
 impl TodoApp {
     pub(super) fn view_title(&self) -> String {
-        match &self.view {
+        self.title_of(&self.view)
+    }
+
+    pub(super) fn title_of(&self, view: &View) -> String {
+        match view {
             View::MyDay => "My Day".into(),
             View::Important => "Important".into(),
             View::Planned => "Planned".into(),

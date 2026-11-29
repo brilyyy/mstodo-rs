@@ -14,6 +14,7 @@ pub mod snapshot;
 pub mod store;
 pub mod time;
 pub mod ui_settings;
+pub mod update;
 pub mod window_state;
 
 pub use pending::Pending;

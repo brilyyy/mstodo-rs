@@ -108,12 +108,30 @@ impl TodoApp {
         )
     }
 
-    /// Bottom bar like an editor's: the list as a pill, sync state, the main shortcuts.
+    /// Bottom bar like an editor's: the keyboard mode as a pill, sync state, the main shortcuts.
     pub(super) fn render_status_bar(
         &self,
         layout: Layout,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        // Typing in a field: the letter keys type, they don't act.
+        let mode = if self.focus.contains_focused(window, cx) && !self.focus.is_focused(window) {
+            "INSERT"
+        } else if self.lists_focus {
+            "LISTS"
+        } else {
+            "NORMAL"
+        };
+        let update = self.update.as_ref().map(|r| {
+            let url = r.download_url().to_string();
+            Button::new("update")
+                .label(format!("⬆ {}", r.tag_name))
+                .primary()
+                .xsmall()
+                .tooltip("A new version is out: download it")
+                .on_click(move |_, _, cx| cx.open_url(&url))
+        });
         let t = cx.theme();
         let (pill_bg, pill_fg, bg, border, muted) = (
             t.primary,
@@ -123,9 +141,9 @@ impl TodoApp {
             t.muted_foreground,
         );
         let hints = if layout == Layout::Narrow {
-            "Ctrl+/ help"
+            ": cmd  ? help"
         } else {
-            "j/k move  space done  enter open  s star  Ctrl+/ help"
+            "j/k move  x done  e edit  h/l pane  : cmd  ? help"
         };
         h_flex()
             .w_full()
@@ -147,9 +165,10 @@ impl TodoApp {
                     .bg(pill_bg)
                     .text_color(pill_fg)
                     .font_weight(FontWeight::BOLD)
-                    .child(self.view_title()),
+                    .child(mode),
             )
             .child(div().flex_1().min_w_0().child(self.status_line(cx)))
+            .children(update)
             .child(div().flex_none().text_color(muted).child(hints))
     }
 

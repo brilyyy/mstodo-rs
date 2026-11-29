@@ -6,6 +6,7 @@ mod cursor;
 mod detail;
 mod edits;
 mod lists;
+mod palette;
 mod settings;
 mod sidebar;
 mod sync;
@@ -40,6 +41,7 @@ use jiff::{Timestamp, ZonedDateTime};
 use mstodo_api::{Broker, Folder, RealtimeEvent, Task, patch};
 use mstodo_core::order;
 use mstodo_core::ui_settings::{self, UiSettings};
+use mstodo_core::update::{self, Release};
 use mstodo_core::window_state::{self, WindowState};
 use mstodo_core::{Pending, Session, Store, View, highlight, nav, note, snapshot, time};
 use serde_json::Value;
@@ -119,8 +121,14 @@ pub struct TodoApp {
     window_dirty: Option<Instant>,
     /// A failure to tell the user in a notification: set where there is no window, shown by `tick`.
     toast: Option<String>,
+    /// The same for news that is not a failure.
+    info: Option<String>,
     /// The sidebar drawer of a narrow window is open.
     drawer_open: bool,
+    /// `h` moved the keyboard to the lists: j/k change the list until `l` or Esc.
+    lists_focus: bool,
+    /// A newer release than this build, found by the update check.
+    update: Option<Release>,
     /// macOS: the window floats above the others (the pin button; not saved).
     pinned: bool,
     /// Opacity now on screen, and the focus fade easing it.
@@ -333,7 +341,10 @@ impl TodoApp {
             window_state: None,
             window_dirty: None,
             toast: None,
+            info: None,
             drawer_open: false,
+            lists_focus: false,
+            update: None,
             pinned: false,
             opacity: 1.,
             fade: None,
@@ -346,6 +357,9 @@ impl TodoApp {
         // Fills the list-name box when the start view is a list.
         app.select_view(app.view.clone(), window, cx);
         app.connect(cx);
+        if app.ui.check_updates {
+            app.check_update(false, cx);
+        }
         cx.spawn_in(window, async move |this, cx| {
             loop {
                 cx.background_executor()
@@ -388,7 +402,8 @@ impl Render for TodoApp {
                 let narrow = look::layout(window.viewport_size().width) == Layout::Narrow;
                 if this.focus.contains_focused(window, cx) && !this.focus.is_focused(window) {
                     this.focus.focus(window, cx);
-                } else if narrow && this.drawer_open {
+                } else if this.lists_focus || (narrow && this.drawer_open) {
+                    this.lists_focus = false;
                     this.drawer_open = false;
                 } else if this.selected.is_some() {
                     this.close_detail(cx);
@@ -399,13 +414,31 @@ impl Render for TodoApp {
                 }
                 cx.notify();
             }))
-            .on_action(cx.listener(|this, _: &keys::Up, _, cx| this.move_cursor(false, cx)))
-            .on_action(cx.listener(|this, _: &keys::Down, _, cx| this.move_cursor(true, cx)))
+            .on_action(cx.listener(|this, _: &keys::Up, window, cx| this.step(false, window, cx)))
+            .on_action(cx.listener(|this, _: &keys::Down, window, cx| this.step(true, window, cx)))
+            .on_action(cx.listener(|this, _: &keys::First, _, cx| this.jump(false, cx)))
+            .on_action(cx.listener(|this, _: &keys::Last, _, cx| this.jump(true, cx)))
+            .on_action(
+                cx.listener(|this, _: &keys::PaneLeft, window, cx| this.pane_left(window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &keys::PaneRight, window, cx| this.pane_right(window, cx)),
+            )
             .on_action(cx.listener(|this, _: &keys::ToggleDetail, window, cx| {
-                if let Some(id) = this.cursor.clone() {
+                if this.lists_focus {
+                    this.pane_right(window, cx);
+                } else if let Some(id) = this.cursor.clone() {
                     this.toggle_detail(&id, window, cx);
                 }
             }))
+            .on_action(
+                cx.listener(|this, _: &keys::Rename, window, cx| this.rename_cursor(window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, p: &keys::Palette, window, cx| {
+                    this.show_palette(p.0, window, cx)
+                }),
+            )
             .on_action(cx.listener(|this, _: &keys::ToggleDone, _, cx| {
                 if let Some(task) = this.cursor_task() {
                     let (id, done) = (task.id.clone(), !task.is_completed());
@@ -487,6 +520,6 @@ impl Render for TodoApp {
                         row.child(self.render_drawer(today, cx))
                     }),
             )
-            .child(self.render_status_bar(layout, cx))
+            .child(self.render_status_bar(layout, window, cx))
     }
 }
