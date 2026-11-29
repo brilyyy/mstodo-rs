@@ -30,7 +30,8 @@ impl TodoApp {
                         .text_color(muted)
                         .child(key),
                 )
-                .child(div().flex_1().min_w_0().child(control))
+                // A row, so buttons keep their width and sit on the left like a value.
+                .child(h_flex().flex_1().min_w_0().child(control))
         };
         let heading = |text: &'static str| {
             div()
@@ -177,9 +178,11 @@ impl TodoApp {
                             })),
                     )
                     .child(
-                        div()
-                            .flex_1()
-                            .child(Input::new(&self.title).appearance(false)),
+                        div().flex_1().font_weight(FontWeight::BOLD).child(
+                            Input::new(&self.title)
+                                .appearance(false)
+                                .with_size(gpui_kit::component::Size::Size(px(22.))),
+                        ),
                     )
                     .child(
                         Button::new("detail-star")

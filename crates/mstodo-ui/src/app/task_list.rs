@@ -7,6 +7,8 @@ impl TodoApp {
         &self,
         task: &Task,
         number: usize,
+        // A narrow window shows each row as a bordered card.
+        card: bool,
         today: Date,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
@@ -67,21 +69,26 @@ impl TodoApp {
             task.id.clone(),
             task.id.clone(),
         );
+        let important = task.is_important();
+        let selected = self.selected.as_deref() == Some(&task.id);
+        // Keyboard ring first, then the open task, then the card's own edge.
         let ring = if self.cursor.as_deref() == Some(&task.id) {
             cx.theme().ring
+        } else if selected {
+            number_color
+        } else if card {
+            cx.theme().border
         } else {
             transparent_black()
         };
-        let important = task.is_important();
-        let selected = self.selected.as_deref() == Some(&task.id);
         h_flex()
             .id(SharedString::from(format!("task-{}", task.id)))
             .w_full()
             .gap_3()
             .px_2()
-            .py_1p5()
+            .map(|d| if card { d.py_2p5() } else { d.py_1p5() })
             .rounded_sm()
-            .border_2()
+            .border_1()
             .border_color(ring)
             .when(selected, |d| d.bg(active))
             .hover(move |s| s.bg(hover))
@@ -175,15 +182,20 @@ impl TodoApp {
         toggle: fn(&mut Self) -> &mut bool,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
-        let header = Button::new(label)
-            .icon(if expanded {
-                IconName::ChevronDown
-            } else {
-                IconName::ChevronRight
-            })
-            .label(format!("{label} ({})", rows.len()))
-            .ghost()
-            .small()
+        let (muted, hover) = (cx.theme().muted_foreground, cx.theme().list_hover);
+        let header = h_flex()
+            .id(label)
+            .w_full()
+            .px_2()
+            .py_1()
+            .gap_2()
+            .rounded_sm()
+            .text_xs()
+            .text_color(muted)
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover))
+            .child(if expanded { "▾" } else { "▸" })
+            .child(format!("{label} ({})", rows.len()))
             .on_click(cx.listener(move |this, _, _, cx| {
                 let flag = toggle(this);
                 *flag = !*flag;
@@ -257,14 +269,19 @@ impl TodoApp {
             .is_some_and(|f| writable(f) && !f.is_default_folder);
         let can_add = folder.as_ref().is_none_or(writable);
         let (open, done) = self.sections(today);
+        let narrow = layout == Layout::Narrow;
         let counts = format!("{} open · {} done", open.len(), done.len());
         let subtitle = match self.view {
             View::MyDay => format!("{} · {counts}", today.strftime("%A, %B %-d")),
             _ => counts,
         };
-        let (accent, muted) = {
+        let (accent, muted, field) = {
             let t = cx.theme();
-            (titles::legible(t, t.primary, 0.), t.muted_foreground)
+            (
+                titles::legible(t, t.primary, 0.),
+                t.muted_foreground,
+                t.border,
+            )
         };
         let hash = move || {
             div()
@@ -277,7 +294,14 @@ impl TodoApp {
             .child(if editable_list {
                 v_flex()
                     .flex_1()
-                    .child(Input::new(&self.list_name).appearance(false).prefix(hash()))
+                    .child(
+                        div().font_weight(FontWeight::BOLD).child(
+                            Input::new(&self.list_name)
+                                .appearance(false)
+                                .with_size(gpui_kit::component::Size::Size(px(28.)))
+                                .prefix(hash()),
+                        ),
+                    )
                     .child(div().text_sm().text_color(muted).child(subtitle))
                     .into_any_element()
             } else {
@@ -310,19 +334,30 @@ impl TodoApp {
                         })),
                 )
             });
+        let new_task = self.new_task.clone();
+        let prompt = move |edge: Hsla| {
+            div().rounded_sm().border_1().border_color(edge).child(
+                Input::new(&new_task).appearance(false).prefix(
+                    div()
+                        .pl_1()
+                        .text_color(accent)
+                        .font_weight(FontWeight::BOLD)
+                        .child(">"),
+                ),
+            )
+        };
         let open: Vec<_> = open
             .into_iter()
             .enumerate()
-            .map(|(i, t)| self.render_task(t, i + 1, today, cx))
+            .map(|(i, t)| self.render_task(t, i + 1, narrow, today, cx))
             .collect();
         let done: Vec<_> = done
             .into_iter()
             .enumerate()
-            .map(|(i, t)| self.render_task(t, i + 1, today, cx))
+            .map(|(i, t)| self.render_task(t, i + 1, narrow, today, cx))
             .collect();
         let (open_expanded, done_expanded) = (self.open_expanded, self.done_expanded);
         let empty = open.is_empty() && done.is_empty();
-        let narrow = layout == Layout::Narrow;
         v_flex()
             .flex_1()
             .h_full()
@@ -345,17 +380,7 @@ impl TodoApp {
                     ),
                 )
             })
-            .when(can_add, |d| {
-                d.child(
-                    Input::new(&self.new_task).prefix(
-                        div()
-                            .pl_1()
-                            .text_color(accent)
-                            .font_weight(FontWeight::BOLD)
-                            .child(">"),
-                    ),
-                )
-            })
+            .when(can_add && !narrow, |d| d.child(prompt(field)))
             .child(
                 v_flex()
                     .id("rows")
@@ -386,5 +411,7 @@ impl TodoApp {
                     .when(empty, |d| d.child(self.render_empty(can_add, cx)))
                     .vertical_scrollbar(&self.rows_scroll),
             )
+            // Within thumb reach on a narrow window, with the accent edge.
+            .when(can_add && narrow, |d| d.child(prompt(accent)))
     }
 }
