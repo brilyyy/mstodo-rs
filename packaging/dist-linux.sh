@@ -9,7 +9,7 @@ docker run --rm --platform linux/amd64 -e VERSION="$version" -v "$PWD":/src -w /
   -v mstodo-dist-cargo:/usr/local/cargo/registry -v mstodo-dist-target:/target -e CARGO_TARGET_DIR=/target \
   rust:1-bookworm sh -ec '
 apt-get update -qq
-apt-get install -y -qq --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libxkbcommon-dev \
+apt-get install -y -qq --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libxkbcommon-dev libxkbcommon-x11-dev \
   libwayland-dev libvulkan-dev libfontconfig-dev libdbus-1-dev libssl-dev pkg-config zstd >/dev/null
 cargo build --release --locked -p mstodo-ui
 cargo test --release --locked -p mstodo-core -p mstodo-api -p mstodo-broker -p mstodo-ui
@@ -39,6 +39,7 @@ depend = webkit2gtk-4.1
 depend = gtk3
 depend = vulkan-icd-loader
 depend = libxkbcommon
+depend = libxkbcommon-x11
 depend = wayland
 depend = fontconfig
 INFO
@@ -53,7 +54,7 @@ Version: $VERSION
 Architecture: amd64
 Maintainer: Brilyan <noreply@users.noreply.github.com>
 Installed-Size: $size
-Depends: libwebkit2gtk-4.1-0, libgtk-3-0, libvulkan1, libxkbcommon0, libwayland-client0, libfontconfig1
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0, libvulkan1, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libfontconfig1
 Section: utils
 Priority: optional
 Homepage: https://github.com/brilyyy/mstodo-rs
