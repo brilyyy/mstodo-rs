@@ -279,3 +279,21 @@ mod tests {
         }
     }
 }
+
+/// A name as the developer look shows it: lowercase, words joined by `-` ("My Day" → "my-day").
+pub fn slug(name: &str) -> String {
+    name.split_whitespace()
+        .map(str::to_lowercase)
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
+#[cfg(test)]
+mod slug_tests {
+    #[test]
+    fn slug_lowercases_and_joins_words() {
+        assert_eq!(super::slug("Assigned to Me"), "assigned-to-me");
+        assert_eq!(super::slug("  DBS "), "dbs");
+        assert_eq!(super::slug("mstodo-rs"), "mstodo-rs");
+    }
+}

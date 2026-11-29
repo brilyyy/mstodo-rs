@@ -4,6 +4,7 @@
 use crate::paths::{self, Dir};
 use crate::snapshot::write_private;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -27,6 +28,8 @@ pub struct UiSettings {
     pub default_list: Option<String>,
     /// Look for a newer release on GitHub at startup.
     pub check_updates: bool,
+    /// Custom lists' icons: list id → icon name (the UI's set). Local only; not synced.
+    pub list_icons: BTreeMap<String, String>,
 }
 
 impl Default for UiSettings {
@@ -38,6 +41,7 @@ impl Default for UiSettings {
             unfocused_opacity: 100,
             default_list: None,
             check_updates: true,
+            list_icons: BTreeMap::new(),
         }
     }
 }
@@ -120,6 +124,7 @@ mod tests {
             unfocused_opacity: 80,
             default_list: Some("planned".into()),
             check_updates: false,
+            list_icons: [("AQMk".to_string(), "rocket".to_string())].into(),
         };
         save(&path, &custom).unwrap();
         assert_eq!(load(&path), custom);

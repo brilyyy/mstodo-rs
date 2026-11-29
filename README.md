@@ -71,6 +71,7 @@ Every action has a key, vim style: letter keys act on the list, and they type wh
 | `Ctrl+L` | New list |
 | `↑` `↓` or `k` `j` | Move between tasks |
 | `g g` / `G` | First / last task |
+| `Ctrl+D` / `Ctrl+U` | Half a page down / up |
 | `h` / `l` | Lists ◂ tasks ▸ details; on the lists, `j` `k` change the list |
 | `Enter` | Open or close the details |
 | `x` or `Space` | Complete or reopen |

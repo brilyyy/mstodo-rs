@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.1 (2026-11-29)
+
+### Added
+- Custom lists can wear an icon: right-click a list › Icon. Kept in `ui.toml`, not synced.
+- `Ctrl+D` / `Ctrl+U` move the cursor half a page down / up.
+
+### Changed
+- Sidebar and list header icons take colours from the theme's palette; the header shows the list's icon instead of `#`.
+- Details redone as front matter: `status`, `due`, `remind`, `repeat`, `my_day`, `important`, `list`, `tags`, each value clickable; `[x]` steps, a quote-style note, `[d]elete`.
+- Sidebar names in kebab case (`my-day`), a plain `+ new-list` field.
+- Tidier command palette and shortcuts dialog (14 px, key caps, sections).
+
 ## 0.4.0 (2026-11-29)
 
 ### Added

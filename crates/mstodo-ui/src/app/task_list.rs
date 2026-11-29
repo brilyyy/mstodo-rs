@@ -283,12 +283,8 @@ impl TodoApp {
                 t.border,
             )
         };
-        let hash = move || {
-            div()
-                .text_color(accent)
-                .font_weight(FontWeight::BOLD)
-                .child("#")
-        };
+        let view_icon = self.view_icon(&self.view, cx.theme());
+        let hash = move || view_icon.clone().size(px(24.));
         let header = h_flex()
             .gap_2()
             .child(if editable_list {

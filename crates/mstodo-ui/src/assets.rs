@@ -1,9 +1,80 @@
 //! The default icon bundle, plus the icons it lacks: `List` (the bundle has no list icon, and the
 //! menu icon in its place reads as a hamburger button on every custom list).
 
+use gpui_kit::assets::IconName;
 use gpui_kit::{AssetSource, SharedString};
 
-gpui_kit::assets::icon_assets!(ExtraIcons, [List, Pin, PinOff]);
+gpui_kit::assets::icon_assets!(
+    ExtraIcons,
+    [
+        Pin,
+        PinOff,
+        List,
+        Briefcase,
+        House,
+        Book,
+        Folder,
+        Code,
+        Terminal,
+        Server,
+        Bug,
+        Wrench,
+        Rocket,
+        Lightbulb,
+        Target,
+        Flag,
+        Heart,
+        ShoppingCart,
+        Wallet,
+        Gift,
+        Coffee,
+        Dumbbell,
+        GraduationCap,
+        Plane,
+        Music,
+        Gamepad2,
+        Users,
+        Leaf
+    ]
+);
+
+/// Icons a custom list can wear (right-click a list → Icon), by the name `ui.toml` keeps.
+pub const LIST_ICONS: [(&str, IconName); 26] = [
+    ("list", IconName::List),
+    ("briefcase", IconName::Briefcase),
+    ("house", IconName::House),
+    ("book", IconName::Book),
+    ("folder", IconName::Folder),
+    ("code", IconName::Code),
+    ("terminal", IconName::Terminal),
+    ("server", IconName::Server),
+    ("bug", IconName::Bug),
+    ("wrench", IconName::Wrench),
+    ("rocket", IconName::Rocket),
+    ("lightbulb", IconName::Lightbulb),
+    ("target", IconName::Target),
+    ("flag", IconName::Flag),
+    ("heart", IconName::Heart),
+    ("shopping-cart", IconName::ShoppingCart),
+    ("wallet", IconName::Wallet),
+    ("gift", IconName::Gift),
+    ("coffee", IconName::Coffee),
+    ("dumbbell", IconName::Dumbbell),
+    ("graduation-cap", IconName::GraduationCap),
+    ("plane", IconName::Plane),
+    ("music", IconName::Music),
+    ("gamepad", IconName::Gamepad2),
+    ("users", IconName::Users),
+    ("leaf", IconName::Leaf),
+];
+
+/// A list's icon from its saved name; the plain list icon when unset or unknown.
+pub fn list_icon(name: Option<&str>) -> IconName {
+    LIST_ICONS
+        .iter()
+        .find(|(n, _)| Some(*n) == name)
+        .map_or(IconName::List, |(_, icon)| *icon)
+}
 
 /// The app icon (512 px): the Dock icon of release builds on macOS, the packaged icon on Linux.
 pub const APP_ICON: &[u8] = include_bytes!("../assets/mstodo.png");

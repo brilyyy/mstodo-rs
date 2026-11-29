@@ -79,6 +79,29 @@ impl TodoApp {
         cx.notify();
     }
 
+    /// Ctrl+D / Ctrl+U: the cursor moves by about half a window of rows, stopping at the ends.
+    pub(super) fn half_page(&mut self, down: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let rows = self.visible();
+        if rows.is_empty() {
+            return;
+        }
+        // shortcut: assumes ~44 px rows; wrapped titles make the jump a little shorter on screen.
+        let step = ((window.viewport_size().height / 2.) / px(44.)).max(1.) as usize;
+        let at = self
+            .cursor
+            .as_deref()
+            .and_then(|id| rows.iter().position(|r| r == id));
+        let to = match (at, down) {
+            (None, true) => step.min(rows.len()) - 1,
+            (None, false) => 0,
+            (Some(i), true) => (i + step).min(rows.len() - 1),
+            (Some(i), false) => i.saturating_sub(step),
+        };
+        self.cursor = Some(rows[to].clone());
+        self.move_cursor_into_view();
+        cx.notify();
+    }
+
     fn move_cursor_into_view(&self) {
         if let Some(at) = self.cursor.as_deref().and_then(|id| self.child_index(id)) {
             self.rows_scroll.scroll_to_item(at);
@@ -139,26 +162,68 @@ impl TodoApp {
     }
 
     pub(super) fn show_help(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let rows = self.help.clone();
+        let sections = self.help.clone();
         window.open_dialog(cx, move |dialog, window, cx| {
-            let muted = cx.theme().muted_foreground;
-            let rows = rows.iter().map(|(keys, what)| {
+            let t = cx.theme();
+            let (muted, fg, cap_bg, border, accent) = (
+                t.muted_foreground,
+                t.foreground,
+                t.secondary,
+                t.border,
+                titles::legible(t, t.primary, 0.),
+            );
+            let cap = move |key: &'static str| {
+                div()
+                    .px_1p5()
+                    .rounded_sm()
+                    .border_1()
+                    .border_color(border)
+                    .bg(cap_bg)
+                    .text_color(fg)
+                    .child(key)
+            };
+            let row = move |(keys, what): &(&'static str, &'static str)| {
                 h_flex()
+                    .items_start()
                     .gap_3()
+                    .py_0p5()
                     .child(
-                        div()
-                            .w(px(130.))
+                        h_flex()
+                            .w(px(150.))
                             .flex_none()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(*keys),
+                            .flex_wrap()
+                            .gap_1()
+                            .children(keys.split("  ").map(cap)),
                     )
                     .child(div().flex_1().min_w_0().text_color(muted).child(*what))
+            };
+            let sections = sections.iter().map(|(name, rows)| {
+                v_flex()
+                    .gap_1()
+                    .child(
+                        div()
+                            .pb_0p5()
+                            .border_b_1()
+                            .border_color(border)
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(accent)
+                            .child(format!("## {}", name.to_lowercase())),
+                    )
+                    .children(rows.iter().map(row))
             });
             dialog
                 .title("Keyboard shortcuts")
-                .width(px(520.))
+                .width(px(560.))
                 .max_w(dialog_max_width(window))
-                .child(v_flex().gap_1().children(rows))
+                .child(
+                    v_flex()
+                        .id("help")
+                        .text_size(px(14.))
+                        .gap_4()
+                        .max_h(window.viewport_size().height - px(160.))
+                        .overflow_y_scroll()
+                        .children(sections),
+                )
         });
     }
 }

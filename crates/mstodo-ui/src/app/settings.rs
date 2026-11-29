@@ -271,10 +271,7 @@ impl TodoApp {
             (
                 "Updates",
                 self.picker(
-                    vec![
-                        ("Check GitHub for a new version at startup".into(), true),
-                        ("Never check".into(), false),
-                    ],
+                    vec![("Auto check".into(), true), ("Never check".into(), false)],
                     &ui.check_updates,
                     false,
                     |s, v| s.check_updates = v,

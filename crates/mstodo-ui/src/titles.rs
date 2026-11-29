@@ -14,7 +14,7 @@ use std::ops::Range;
 const TINT: f32 = 0.15;
 const TINT_HOVER: f32 = 0.3;
 
-fn hue_color(hue: Hue, theme: &Theme) -> Hsla {
+pub(crate) fn hue_color(hue: Hue, theme: &Theme) -> Hsla {
     match hue {
         Hue::Blue => theme.blue,
         Hue::Magenta => theme.magenta,

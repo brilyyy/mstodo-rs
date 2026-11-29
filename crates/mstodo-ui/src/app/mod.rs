@@ -86,8 +86,8 @@ pub struct TodoApp {
     focus: FocusHandle,
     rows_scroll: ScrollHandle,
     lists_scroll: ScrollHandle,
-    /// (keys, what it does) rows of the shortcuts dialog.
-    help: Vec<(&'static str, &'static str)>,
+    /// Sections of the shortcuts dialog.
+    help: keys::Help,
     channels: Channels,
     realtime: Option<mpsc::Receiver<RealtimeEvent>>,
     last_sync: Option<Timestamp>,
@@ -230,11 +230,11 @@ impl TodoApp {
             let placeholder = placeholder.to_string();
             cx.new(|cx| InputState::new(window, cx).placeholder(placeholder))
         };
-        let new_task = input("Add a task", window, cx);
-        let new_list = input("New list", window, cx);
+        let new_task = input("add a task", window, cx);
+        let new_list = input("new-list", window, cx);
         let list_name = input("List name", window, cx);
         let title = input("Task name", window, cx);
-        let new_step = input("Add step", window, cx);
+        let new_step = input("add step", window, cx);
         let (signin, broker, status) = match SignIn::new(window) {
             Ok((signin, broker)) => (Some(signin), Some(broker), Status::Connecting),
             Err(e) => {
@@ -244,7 +244,7 @@ impl TodoApp {
         };
         let note = cx.new(|cx| {
             TextareaState::new(window, cx)
-                .placeholder("Add note")
+                .placeholder("add note")
                 .auto_grow(3, 12)
         });
         let due = cx.new(|cx| DatePickerState::new(window, cx));
@@ -418,6 +418,12 @@ impl Render for TodoApp {
             .on_action(cx.listener(|this, _: &keys::Down, window, cx| this.step(true, window, cx)))
             .on_action(cx.listener(|this, _: &keys::First, _, cx| this.jump(false, cx)))
             .on_action(cx.listener(|this, _: &keys::Last, _, cx| this.jump(true, cx)))
+            .on_action(cx.listener(|this, _: &keys::HalfPageDown, window, cx| {
+                this.half_page(true, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &keys::HalfPageUp, window, cx| {
+                this.half_page(false, window, cx)
+            }))
             .on_action(
                 cx.listener(|this, _: &keys::PaneLeft, window, cx| this.pane_left(window, cx)),
             )
