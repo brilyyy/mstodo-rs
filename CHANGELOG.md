@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0 (2026-11-29)
+
+### Added
+- Keyboard first, vim style: `gg`/`G`, `h`/`l` between lists, tasks and details, `x` done, `e` rename, `t` My Day, `dd` delete, `o`/`a` new task, `D`/`r`/`R` due, reminder, repeat. The status bar shows `NORMAL`, `INSERT` or `LISTS`.
+- Command palette (`Ctrl+K`, `:`, `/`): jump to any list, set due dates, reminders and repeats, run any action.
+- Update check: at startup the app looks for a newer GitHub release and offers its download in the status bar. Settings › Updates turns it off.
+- Windows build: WebView2 sign-in, tray, single instance, a zip in the release.
+- Settings › Default list: the list shown at startup.
+
+### Changed
+- Developer look on top of the active theme: monospace font by default, `# list` header, numbered rows, card rows in a narrow window, front matter style details, an editor-like status bar.
+- Release builds use fat LTO, one codegen unit and abort on panic: the binary is about 40% smaller.
+
 ## 0.3.4 (2026-11-29)
 
 ### Added
