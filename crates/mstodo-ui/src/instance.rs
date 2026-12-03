@@ -62,6 +62,9 @@ fn bind() -> std::io::Result<Listener> {
         // Nobody answered: a stale socket from a crash.
         let path = mstodo_core::paths::instance_socket();
         let _ = std::fs::remove_file(&path);
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
         let listener = Listener::bind(&path)?;
         // The socket hands out task data over MCP: owner only, also in the shared /tmp fallback.
         let owner_only = std::os::unix::fs::PermissionsExt::from_mode(0o600);

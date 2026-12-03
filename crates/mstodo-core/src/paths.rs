@@ -43,8 +43,18 @@ pub fn base(dir: Dir) -> Option<PathBuf> {
 pub fn instance_socket() -> PathBuf {
     match std::env::var_os("XDG_RUNTIME_DIR").filter(|v| !v.is_empty()) {
         Some(dir) => PathBuf::from(dir).join("mstodo.sock"),
-        // shortcut: /tmp fallback is per process, so neither a second instance nor mstodo-mcp finds the
-        // app; fine on systemd desktops, which always set XDG_RUNTIME_DIR.
-        None => std::env::temp_dir().join(format!("mstodo-{}.sock", std::process::id())),
+        // macOS has no XDG_RUNTIME_DIR; the path must be the same in every process of this user.
+        None => base(Dir::State)
+            .unwrap_or_else(std::env::temp_dir)
+            .join("mstodo-rs/mstodo.sock"),
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    #[test]
+    fn socket_path_is_not_per_process() {
+        let path = super::instance_socket().display().to_string();
+        assert!(!path.contains(&std::process::id().to_string()), "{path}");
     }
 }

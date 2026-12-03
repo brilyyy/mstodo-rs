@@ -6,6 +6,9 @@
 - Offline outbox: changes made without a connection show at once, are kept across restarts and are sent after the next connect.
 - MCP server `mstodo-mcp` (Linux and macOS): AI agents can read lists and add or update tasks through the running app. Nothing is deleted.
 
+### Fixed
+- Without `XDG_RUNTIME_DIR` (macOS) a second launch now finds the running app instead of starting another one.
+
 ## 0.4.1 (2026-11-29)
 
 ### Added
