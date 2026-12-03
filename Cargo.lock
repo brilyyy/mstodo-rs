@@ -4655,7 +4655,7 @@ dependencies = [
 
 [[package]]
 name = "mstodo-api"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "jiff",
  "serde",
@@ -4667,7 +4667,7 @@ dependencies = [
 
 [[package]]
 name = "mstodo-broker"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "env_logger",
  "gtk",
@@ -4681,7 +4681,7 @@ dependencies = [
 
 [[package]]
 name = "mstodo-core"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "jiff",
  "log",
@@ -4696,7 +4696,7 @@ dependencies = [
 
 [[package]]
 name = "mstodo-mcp"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "jiff",
  "mstodo-api",
@@ -4706,7 +4706,7 @@ dependencies = [
 
 [[package]]
 name = "mstodo-ui"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "env_logger",
