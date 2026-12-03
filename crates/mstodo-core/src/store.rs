@@ -21,6 +21,11 @@ fn is_system(folder: &Folder) -> bool {
     folder.is_default_folder || folder.folder_type.is_some()
 }
 
+/// Tasks can be added to it: not Assigned to me or Flagged email.
+pub fn writable(folder: &Folder) -> bool {
+    folder.folder_type.is_none()
+}
+
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Store {
     pub folders: Vec<Folder>,

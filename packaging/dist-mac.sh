@@ -7,9 +7,10 @@ arch=$(uname -m)
 out=dist/mstodo-$version-macos-$arch.dmg
 app=dist/stage-mac/mstodo.app
 
-cargo build --release --locked -p mstodo-ui
+cargo build --release --locked -p mstodo-ui -p mstodo-mcp
 rm -rf dist/stage-mac && mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp target/release/mstodo "$app/Contents/MacOS/mstodo"
+cp target/release/mstodo-mcp "$app/Contents/MacOS/mstodo-mcp"
 
 # The icon has a transparent margin already (Apple's icon grid), so it only needs the sizes.
 set=dist/stage-mac/mstodo.iconset

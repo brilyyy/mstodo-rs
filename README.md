@@ -140,6 +140,20 @@ The access token lives only in memory and is never written to disk. The sign-in 
 inside mstodo itself (WebKitGTK on Linux, WKWebView on macOS, WebView2 on Windows), so there is no second app or
 browser involved.
 
+## AI agents (MCP)
+
+`mstodo-mcp` is an [MCP](https://modelcontextprotocol.io) server, so an agent such as Claude Code
+can read your lists and add or update tasks (Linux and macOS):
+
+```sh
+claude mcp add mstodo -- mstodo-mcp
+```
+
+Tools: `list_lists`, `list_tasks`, `get_task`, `search_tasks`, `add_task`, `complete_task`,
+`set_important`, `set_my_day`, `set_due`. Nothing is deleted. The agent talks to the running mstodo
+app (it starts it when needed) and its changes show in the window right away; signing in still
+happens there.
+
 ## Make it yours
 
 Settings (`Ctrl+,`) are saved to `~/.config/mstodo-rs/ui.toml`. **Default list** picks the list shown at startup (My Day unless you change it; a deleted list falls back to My Day).

@@ -6,7 +6,10 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener as Listener, TcpStream as Stream};
 #[cfg(unix)]
 use std::os::unix::net::{UnixListener as Listener, UnixStream as Stream};
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, Sender, channel};
+
+/// One JSON-RPC line from `mstodo-mcp`, and where its answer goes (`None` for a notification).
+pub type McpRequest = (String, Sender<Option<String>>);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
@@ -41,23 +44,14 @@ impl Command {
     }
 }
 
-#[cfg(unix)]
-fn socket_path() -> std::path::PathBuf {
-    match std::env::var_os("XDG_RUNTIME_DIR").filter(|v| !v.is_empty()) {
-        Some(dir) => std::path::PathBuf::from(dir).join("mstodo.sock"),
-        // shortcut: /tmp fallback is shared; fine on systemd desktops, which always set XDG_RUNTIME_DIR.
-        None => std::env::temp_dir().join(format!("mstodo-{}.sock", std::process::id())),
-    }
-}
-
 // shortcut: a fixed loopback port that any local user can reach; they can only show or toggle the
-// window. Upgrade to a named pipe with an owner-only ACL if that matters.
+// window (MCP is refused here). Upgrade to a named pipe with an owner-only ACL if that matters.
 #[cfg(windows)]
 const ADDR: (&str, u16) = ("127.0.0.1", 47836);
 
 fn connect() -> std::io::Result<Stream> {
     #[cfg(unix)]
-    return Stream::connect(socket_path());
+    return Stream::connect(mstodo_core::paths::instance_socket());
     #[cfg(windows)]
     return Stream::connect(ADDR);
 }
@@ -66,34 +60,76 @@ fn bind() -> std::io::Result<Listener> {
     #[cfg(unix)]
     {
         // Nobody answered: a stale socket from a crash.
-        let path = socket_path();
+        let path = mstodo_core::paths::instance_socket();
         let _ = std::fs::remove_file(&path);
-        Listener::bind(path)
+        let listener = Listener::bind(&path)?;
+        // The socket hands out task data over MCP: owner only, also in the shared /tmp fallback.
+        let owner_only = std::os::unix::fs::PermissionsExt::from_mode(0o600);
+        std::fs::set_permissions(&path, owner_only)?;
+        Ok(listener)
     }
     #[cfg(windows)]
     Listener::bind(ADDR)
 }
 
-/// `Some(receiver)` when this is the first instance; `None` after forwarding `command` to it.
-pub fn claim(command: Command) -> std::io::Result<Option<Receiver<Command>>> {
+/// `Some((commands, mcp requests))` when this is the first instance; `None` after forwarding
+/// `command` to it. A connection whose first line is `mcp` stays open for `mstodo-mcp`.
+pub fn claim(
+    command: Command,
+) -> std::io::Result<Option<(Receiver<Command>, Receiver<McpRequest>)>> {
     if let Ok(mut stream) = connect() {
         writeln!(stream, "{}", command.name())?;
         return Ok(None);
     }
     let listener = bind()?;
     let (tx, rx) = channel();
+    let (mcp_tx, mcp_rx) = channel();
     std::thread::spawn(move || {
         for stream in listener.incoming().map_while(Result::ok) {
+            let mut reader = BufReader::new(stream);
             let mut line = String::new();
-            if BufReader::new(stream).read_line(&mut line).is_ok()
-                && let Some(command) = Command::parse(line.trim())
+            if reader.read_line(&mut line).is_err() {
+                continue;
+            }
+            if line.trim() == "mcp" {
+                #[cfg(unix)]
+                {
+                    let mcp = mcp_tx.clone();
+                    std::thread::spawn(move || serve_mcp(reader, mcp));
+                }
+                continue;
+            }
+            if let Some(command) = Command::parse(line.trim())
                 && tx.send(command).is_err()
             {
                 return;
             }
         }
     });
-    Ok(Some(rx))
+    Ok(Some((rx, mcp_rx)))
+}
+
+/// Pass each line of an `mstodo-mcp` connection to the app and write back its answer, one at a time.
+#[cfg_attr(windows, allow(dead_code))]
+fn serve_mcp(reader: BufReader<Stream>, requests: Sender<McpRequest>) {
+    let Ok(mut out) = reader.get_ref().try_clone() else {
+        return;
+    };
+    for line in reader.lines().map_while(Result::ok) {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let (tx, rx) = channel();
+        if requests.send((line, tx)).is_err() {
+            return;
+        }
+        match rx.recv() {
+            Ok(Some(reply)) if writeln!(out, "{reply}").is_err() => return,
+            Ok(_) => {}
+            // The app dropped the request (it is closing).
+            Err(_) => return,
+        }
+    }
 }
 
 #[cfg(test)]

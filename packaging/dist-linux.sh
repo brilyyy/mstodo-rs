@@ -11,11 +11,12 @@ docker run --rm --platform linux/amd64 -e VERSION="$version" -v "$PWD":/src -w /
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends libwebkit2gtk-4.1-dev libgtk-3-dev libxkbcommon-dev libxkbcommon-x11-dev \
   libwayland-dev libvulkan-dev libfontconfig-dev libdbus-1-dev libssl-dev pkg-config zstd >/dev/null
-cargo build --release --locked -p mstodo-ui
-cargo test --release --locked -p mstodo-core -p mstodo-api -p mstodo-broker -p mstodo-ui
+cargo build --release --locked -p mstodo-ui -p mstodo-mcp
+cargo test --release --locked -p mstodo-core -p mstodo-api -p mstodo-broker -p mstodo-ui -p mstodo-mcp
 
 root=/tmp/root
 install -Dm755 /target/release/mstodo $root/usr/bin/mstodo
+install -Dm755 /target/release/mstodo-mcp $root/usr/bin/mstodo-mcp
 install -Dm644 packaging/mstodo.desktop $root/usr/share/applications/mstodo.desktop
 install -Dm644 crates/mstodo-ui/assets/mstodo.png $root/usr/share/icons/hicolor/512x512/apps/mstodo-rs.png
 install -Dm644 LICENSE $root/usr/share/licenses/mstodo-rs/LICENSE

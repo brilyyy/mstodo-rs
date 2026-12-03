@@ -8,6 +8,7 @@ Decided in ADR-018. Backend: the To Do web app's own API, `docs/todob2-api.md` (
 | `mstodo-api` | todob2 HTTP client: models, one method per captured endpoint, PATCH body helpers, paging, `/realtime` SSE lines, the `Broker` token feed (channels). No UI | ureq, serde, uuid, thiserror |
 | `mstodo-core` | App state without GPUI: store, smart lists (My Day, Important, Planned), sync, optimistic edits with rollback, offline snapshot, 401 retry | mstodo-api, jiff, anyhow |
 | `mstodo-ui` | GPUI app, binary `mstodo`: sidebar, task list, detail pane, settings dialog, reminders, tray, single instance | mstodo-core, mstodo-broker, gpui-kit, notify-rust, ksni |
+| `mstodo-mcp` | MCP over stdio for AI agents. Library: JSON-RPC lines and the tools over `Store` (used by the app). Binary `mstodo-mcp`: carries the lines to the running app | mstodo-core, mstodo-api |
 | `mstodo-broker` | Library: the To Do page that signs in and hands over tokens (ADR-027). macOS: WKWebView inside the app window; Linux: WebKitGTK on its own GTK thread | wry, gtk (Linux) |
 
 ## Token flow
@@ -33,6 +34,19 @@ mstodo (GPUI) ── one process ───────────────�
 - After a click, rows keep their screen order for 1.5 s (`Store::view_stable`), so a completed task does not jump away under the pointer.
 - Blocking `ureq` calls run on GPUI's background executor, never on the UI thread. No tokio: the flicker came from ordering, which an async HTTP client would not change, and a second runtime would need bridging to GPUI's executor.
 - shortcut: full refetch instead of incremental delta, until the delta shape of deleted items is captured.
+
+## MCP
+```
+agent ──stdio──▶ mstodo-mcp ──instance socket, first line "mcp"──▶ mstodo (thread per connection)
+                 (starts mstodo when the socket is not there)        │ line + reply channel
+                                                                     ▼
+                                    TodoApp::tick ─▶ mstodo_mcp::handle(&Store, now, line)
+```
+- The app answers because it holds the only token. `mstodo-mcp` has no session of its own; it only copies lines.
+- JSON-RPC 2.0, one message per line, written by hand with `serde_json` (`rmcp` would bring tokio). Methods: `initialize`, `ping`, `tools/list`, `tools/call`.
+- Reads come straight from the `Store`. Writes are checked in `mstodo-mcp` (ids, dates, writable lists), then run through `edit_task` / `create_task` like a click: shown at once, `Pending`, outbox when offline. `add_task` answers once the server made the task, or with its `local-…` id when it waits in the outbox.
+- The socket is owner-only (0600). Windows refuses MCP: its loopback port is open to every local user.
+- Requests wait for the 500 ms tick.
 
 ## UI
 - `app.rs`: state, edits, rendering. `keys.rs`: actions and bindings (one table, also the Ctrl+/ dialog). `look.rs`: layout breakpoints and the theme/font/translucency applied to gpui-component's global `Theme`.

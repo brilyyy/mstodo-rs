@@ -1,0 +1,16 @@
+[package]
+name = "mstodo-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "MCP server for mstodo: AI agents read and edit To Do tasks through the running app"
+
+[[bin]]
+name = "mstodo-mcp"
+path = "src/main.rs"
+
+[dependencies]
+jiff = "1"
+mstodo-api = { path = "../mstodo-api" }
+mstodo-core = { path = "../mstodo-core" }
+serde_json = "1"

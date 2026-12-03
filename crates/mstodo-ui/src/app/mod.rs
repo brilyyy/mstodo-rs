@@ -6,6 +6,7 @@ mod cursor;
 mod detail;
 mod edits;
 mod lists;
+mod mcp;
 mod palette;
 mod settings;
 mod sidebar;
@@ -41,6 +42,7 @@ use jiff::{Timestamp, ZonedDateTime};
 use mstodo_api::{Broker, Folder, RealtimeEvent, Task, patch};
 use mstodo_core::order;
 use mstodo_core::outbox::{self, Op};
+use mstodo_core::store::writable;
 use mstodo_core::ui_settings::{self, UiSettings};
 use mstodo_core::update::{self, Release};
 use mstodo_core::window_state::{self, WindowState};
@@ -56,6 +58,8 @@ type Shown = Vec<(String, bool)>;
 pub struct Channels {
     pub commands: mpsc::Receiver<Command>,
     pub tray: mpsc::Receiver<TrayEvent>,
+    /// Requests from `mstodo-mcp` (AI agents).
+    pub mcp: mpsc::Receiver<crate::instance::McpRequest>,
 }
 
 /// After this long without a token, the status line offers to show the sign-in page.
@@ -193,10 +197,6 @@ impl Render for ListDrag {
 
 fn dialog_max_width(window: &Window) -> Pixels {
     window.viewport_size().width - px(32.)
-}
-
-fn writable(folder: &Folder) -> bool {
-    folder.folder_type.is_none()
 }
 
 /// Reminder choices like the web app's: later today, tomorrow 9:00, next Monday 9:00.

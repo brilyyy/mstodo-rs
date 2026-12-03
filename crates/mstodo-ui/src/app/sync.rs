@@ -259,6 +259,10 @@ impl TodoApp {
         while let Ok(command) = self.channels.commands.try_recv() {
             self.command(command, window, cx);
         }
+        // shortcut: MCP requests wait for this 500 ms tick; wake the app from the socket thread if agents find it slow.
+        while let Ok((line, reply)) = self.channels.mcp.try_recv() {
+            self.on_mcp(line, reply, cx);
+        }
         while let Ok(event) = self.channels.tray.try_recv() {
             match event {
                 TrayEvent::Command(command) => self.command(command, window, cx),

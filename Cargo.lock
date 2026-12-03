@@ -4695,6 +4695,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "mstodo-mcp"
+version = "0.4.1"
+dependencies = [
+ "jiff",
+ "mstodo-api",
+ "mstodo-core",
+ "serde_json",
+]
+
+[[package]]
 name = "mstodo-ui"
 version = "0.4.1"
 dependencies = [
@@ -4707,6 +4717,7 @@ dependencies = [
  "mstodo-api",
  "mstodo-broker",
  "mstodo-core",
+ "mstodo-mcp",
  "notify-rust",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",

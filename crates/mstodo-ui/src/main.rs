@@ -41,7 +41,7 @@ fn window_bounds(cx: &App) -> WindowBounds {
 fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
     let args: Vec<String> = std::env::args().collect();
-    let commands = match instance::claim(Command::from_args(&args)) {
+    let (commands, mcp) = match instance::claim(Command::from_args(&args)) {
         Ok(Some(rx)) => rx,
         Ok(None) => return,
         Err(e) => {
@@ -75,6 +75,7 @@ fn main() {
         let channels = app::Channels {
             commands,
             tray: tray_rx,
+            mcp,
         };
         let (main, _) = open_window(options, cx, move |window, cx| {
             cx.new(|cx| app::TodoApp::new(channels, window, cx))

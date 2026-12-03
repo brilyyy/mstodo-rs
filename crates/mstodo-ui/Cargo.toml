@@ -18,6 +18,7 @@ log = "0.4"
 mstodo-api = { path = "../mstodo-api" }
 mstodo-broker = { path = "../mstodo-broker" }
 mstodo-core = { path = "../mstodo-core" }
+mstodo-mcp = { path = "../mstodo-mcp" }
 notify-rust = "4"
 serde_json = "1"
 

@@ -18,17 +18,18 @@ _root="$startdir/../.."
 
 build() {
   cd "$_root"
-  cargo build --release --locked -p mstodo-ui
+  cargo build --release --locked -p mstodo-ui -p mstodo-mcp
 }
 
 check() {
   cd "$_root"
-  cargo test --release --locked -p mstodo-api -p mstodo-core -p mstodo-broker -p mstodo-ui
+  cargo test --release --locked -p mstodo-api -p mstodo-core -p mstodo-broker -p mstodo-ui -p mstodo-mcp
 }
 
 package() {
   cd "$_root"
   install -Dm755 target/release/mstodo "$pkgdir/usr/bin/mstodo"
+  install -Dm755 target/release/mstodo-mcp "$pkgdir/usr/bin/mstodo-mcp"
   install -Dm644 packaging/mstodo.desktop "$pkgdir/usr/share/applications/mstodo.desktop"
   install -Dm644 crates/mstodo-ui/assets/mstodo.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/mstodo-rs.png"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

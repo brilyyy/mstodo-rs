@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// Told the new task's id, or why it could not be made.
+pub(super) type Created = Box<dyn FnOnce(&mut TodoApp, Result<String, String>)>;
+
 impl TodoApp {
     pub(super) fn select_view(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
         if let View::Folder(id) = &view
@@ -235,15 +238,35 @@ impl TodoApp {
             View::Planned => Some(patch::due(now.date(), now.time_zone())),
             View::Folder(_) => None,
         };
-        let started = if self.offline_mode() {
-            self.queue_task(folder, subject, extra, cx);
-            true
-        } else {
-            let args = (folder.clone(), subject.clone(), extra);
-            self.run(
-                cx,
-                move |s| s.call(|c| c.create_task(&folder, &subject, Timestamp::now())),
-                move |app, result, cx| match result {
+        if self.create_task(folder, subject, extra, None, cx) {
+            self.new_task
+                .update(cx, |input, cx| input.set_value("", window, cx));
+        }
+    }
+
+    /// Create a task in `folder`, then apply `extra` to it; offline it waits in the outbox.
+    /// `created` hears the new id (a `local-…` one when kept for later) or why it failed.
+    pub(super) fn create_task(
+        &mut self,
+        folder: String,
+        subject: String,
+        extra: Option<Value>,
+        created: Option<Created>,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.offline_mode() {
+            let id = self.queue_task(folder, subject, extra, cx);
+            if let Some(created) = created {
+                created(self, Ok(id));
+            }
+            return true;
+        }
+        let args = (folder.clone(), subject.clone(), extra);
+        self.run(
+            cx,
+            move |s| s.call(|c| c.create_task(&folder, &subject, Timestamp::now())),
+            move |app, result, cx| {
+                let outcome = match result {
                     Ok(task) => {
                         let id = task.id.clone();
                         app.store.upsert_task(task);
@@ -252,25 +275,30 @@ impl TodoApp {
                         if let Some(body) = args.2 {
                             app.edit_task(&id, body, cx);
                         }
+                        Ok(id)
                     }
-                    Err(e) if e.is_offline() => app.queue_task(args.0, args.1, args.2, cx),
-                    Err(e) => app.fail("Adding the task", e),
-                },
-            )
-        };
-        if started {
-            self.new_task
-                .update(cx, |input, cx| input.set_value("", window, cx));
-        }
+                    Err(e) if e.is_offline() => Ok(app.queue_task(args.0, args.1, args.2, cx)),
+                    Err(e) => {
+                        let msg = format!("Adding the task failed: {e}");
+                        app.fail("Adding the task", e);
+                        Err(msg)
+                    }
+                };
+                if let Some(created) = created {
+                    created(app, outcome);
+                }
+            },
+        )
     }
 
+    /// Returns the task's local id.
     fn queue_task(
         &mut self,
         folder: String,
         subject: String,
         extra: Option<Value>,
         cx: &mut Context<Self>,
-    ) {
+    ) -> String {
         let local_id = outbox::new_id();
         let first = Op::CreateTask {
             local_id: local_id.clone(),
@@ -282,12 +310,13 @@ impl TodoApp {
             self.queue(
                 Op::Patch {
                     folder,
-                    task: local_id,
+                    task: local_id.clone(),
                     body,
                 },
                 cx,
             );
         }
+        local_id
     }
 
     pub(super) fn rename_task(&mut self, subject: String, _: &mut Window, cx: &mut Context<Self>) {
