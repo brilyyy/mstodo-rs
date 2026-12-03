@@ -14,5 +14,7 @@ serde_json = "1"
 # Reads the `kitten themes` cache; deflate only, through the flate2 already in the tree.
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 toml = "0.8"
+# Local ids of things made offline (already in the tree via mstodo-api).
+uuid = { version = "1", features = ["v4"] }
 # Downloads kitty's theme collection when `kitten themes` never ran (already in the tree via mstodo-api).
 ureq = "3"

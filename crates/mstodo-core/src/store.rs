@@ -181,6 +181,24 @@ impl Store {
         None
     }
 
+    /// The server made `new` for what was `old` locally: a list, task or step.
+    pub fn remap_id(&mut self, old: &str, new: &str) {
+        let swap = |id: &mut String| {
+            if id == old {
+                *id = new.to_string();
+            }
+        };
+        self.folders.iter_mut().for_each(|f| swap(&mut f.id));
+        if let Some(tasks) = self.tasks.remove(old) {
+            self.tasks.insert(new.to_string(), tasks);
+        }
+        for task in self.tasks.values_mut().flatten() {
+            swap(&mut task.id);
+            swap(&mut task.parent_folder_id);
+            task.subtasks.iter_mut().for_each(|s| swap(&mut s.id));
+        }
+    }
+
     pub fn upsert_folder(&mut self, folder: Folder) {
         match self.folders.iter_mut().find(|f| f.id == folder.id) {
             Some(slot) => *slot = folder,

@@ -42,6 +42,10 @@ impl TodoApp {
             }
             Status::Error(e) => (e.clone(), true),
         };
+        let text = match self.outbox.len() {
+            0 => text,
+            n => format!("{text} · {n} waiting to sync"),
+        };
         let color = if error {
             cx.theme().danger
         } else {

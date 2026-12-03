@@ -26,6 +26,7 @@ mstodo (GPUI) ── one process ───────────────�
 - 401 from todob2: refresh, retry once.
 
 ## Sync
+- Offline: a change that cannot reach the server (no session yet, or a transport error) goes to `outbox.json` (`~/.local/state/mstodo-rs/`), is shown at once, and is replayed in order after the next connect or on `tick`. Things made offline carry `local-…` ids, swapped for the server's after their create. Local wins; a change the server refuses is dropped with a notice.
 - Start: show the offline snapshot (`~/.cache/mstodo-rs/snapshot.json`), then fetch every folder (paging: follow `DeltaLink` until `Value` is empty).
 - Edits show at once and are saved through `mstodo_core::Pending`: one request in flight per task, edits made meanwhile wait and go out merged, so fast clicks cannot race or flip values. A failed save drops the task's edits and reloads its list.
 - `/realtime`: a `Task` `Created`/`Updated` event carrying the task is applied directly, unless that task has edits in flight. Other events ask for a full reload 2 s later (a burst makes one reload), held back while any edit is in flight; every 5 min a reload as a safety net. A reload re-applies edits still in flight, so the old server values do not flash.

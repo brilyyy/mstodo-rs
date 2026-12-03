@@ -54,6 +54,13 @@ impl Error {
     }
 }
 
+impl Error {
+    /// The request never got an answer (no network, DNS, timeout): worth trying again later.
+    pub fn is_offline(&self) -> bool {
+        matches!(self, Error::Http(_))
+    }
+}
+
 impl From<ureq::Error> for Error {
     fn from(e: ureq::Error) -> Self {
         match e {

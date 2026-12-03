@@ -53,6 +53,15 @@ impl Pending {
         self.tasks.remove(task);
     }
 
+    /// The request failed for lack of a connection: hand over every unconfirmed edit of this task
+    /// merged into one body, for the outbox.
+    pub fn take(&mut self, task: &str) -> Option<Value> {
+        let entry = self.tasks.remove(task)?;
+        Some(patch::merge(
+            entry.in_flight.into_iter().chain(entry.queued),
+        ))
+    }
+
     pub fn is_busy(&self, task: &str) -> bool {
         self.tasks.contains_key(task)
     }

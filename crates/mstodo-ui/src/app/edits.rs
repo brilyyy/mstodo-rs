@@ -120,13 +120,25 @@ impl TodoApp {
         if self.store.task(id).is_none() {
             return;
         }
-        if self.session.is_none() {
-            self.run(cx, |_| Ok(()), |_, _, _| {});
-            return;
-        }
         self.freeze();
         self.store.apply_patch(id, &patch);
         cx.notify();
+        // An edit whose earlier ones are still in flight must go behind them, not past them.
+        if self.offline_mode() && !self.pending.is_busy(id) {
+            let folder = self.store.task(id).map(|t| t.parent_folder_id.clone());
+            if let Some(folder) = folder {
+                let task = id.to_string();
+                self.queue(
+                    Op::Patch {
+                        folder,
+                        task,
+                        body: patch,
+                    },
+                    cx,
+                );
+            }
+            return;
+        }
         if let Some(body) = self.pending.push(id, patch) {
             self.send_edit(id.to_string(), body, cx);
         }
@@ -159,6 +171,17 @@ impl TodoApp {
                     if refetch {
                         app.refresh_folder(folder, cx);
                     }
+                }
+                Err(e) if e.is_offline() => {
+                    let body = app.pending.take(&id).unwrap_or_default();
+                    app.queue(
+                        Op::Patch {
+                            folder,
+                            task: id,
+                            body,
+                        },
+                        cx,
+                    );
                 }
                 Err(e) => {
                     app.pending.clear(&id);
@@ -212,26 +235,58 @@ impl TodoApp {
             View::Planned => Some(patch::due(now.date(), now.time_zone())),
             View::Folder(_) => None,
         };
-        let started = self.run(
-            cx,
-            move |s| {
-                let task = s.call(|c| c.create_task(&folder, &subject, Timestamp::now()))?;
-                match &extra {
-                    Some(body) => s.call(|c| c.update_task(&folder, &task.id, body)),
-                    None => Ok(task),
-                }
-            },
-            |app, result, _| match result {
-                Ok(task) => {
-                    app.store.upsert_task(task);
-                    sound::play(Sound::Created);
-                }
-                Err(e) => app.fail("Adding the task", e),
-            },
-        );
+        let started = if self.offline_mode() {
+            self.queue_task(folder, subject, extra, cx);
+            true
+        } else {
+            let args = (folder.clone(), subject.clone(), extra);
+            self.run(
+                cx,
+                move |s| s.call(|c| c.create_task(&folder, &subject, Timestamp::now())),
+                move |app, result, cx| match result {
+                    Ok(task) => {
+                        let id = task.id.clone();
+                        app.store.upsert_task(task);
+                        sound::play(Sound::Created);
+                        // Through the edit queue, so a drop right here is kept, not lost.
+                        if let Some(body) = args.2 {
+                            app.edit_task(&id, body, cx);
+                        }
+                    }
+                    Err(e) if e.is_offline() => app.queue_task(args.0, args.1, args.2, cx),
+                    Err(e) => app.fail("Adding the task", e),
+                },
+            )
+        };
         if started {
             self.new_task
                 .update(cx, |input, cx| input.set_value("", window, cx));
+        }
+    }
+
+    fn queue_task(
+        &mut self,
+        folder: String,
+        subject: String,
+        extra: Option<Value>,
+        cx: &mut Context<Self>,
+    ) {
+        let local_id = outbox::new_id();
+        let first = Op::CreateTask {
+            local_id: local_id.clone(),
+            folder: folder.clone(),
+            subject,
+        };
+        self.queue(first, cx);
+        if let Some(body) = extra {
+            self.queue(
+                Op::Patch {
+                    folder,
+                    task: local_id,
+                    body,
+                },
+                cx,
+            );
         }
     }
 
@@ -285,19 +340,23 @@ impl TodoApp {
         }
         cx.notify();
         let id = id.to_string();
-        let started = self.run(
+        if self.offline_mode() {
+            self.queue(Op::DeleteTask { task: id }, cx);
+            return;
+        }
+        let call_id = id.clone();
+        self.run(
             cx,
-            move |s| s.call(|c| c.delete_task(&id)),
-            move |app, result, _| {
-                if let Err(e) = result {
+            move |s| s.call(|c| c.delete_task(&call_id)),
+            move |app, result, cx| match result {
+                Ok(()) => {}
+                Err(e) if e.is_offline() => app.queue(Op::DeleteTask { task: id }, cx),
+                Err(e) => {
                     app.store.upsert_task(old);
                     app.fail("Deleting the task", e);
                 }
             },
         );
-        if !started {
-            self.sync(cx);
-        }
     }
 
     pub(super) fn add_step(
@@ -309,20 +368,37 @@ impl TodoApp {
         let Some(id) = self.selected.clone() else {
             return;
         };
-        let task_id = id.clone();
-        let started = self.run(
-            cx,
-            move |s| s.call(|c| c.add_step(&task_id, &subject, Timestamp::now())),
-            move |app, result, _| match result {
-                Ok(step) => {
-                    if let Some(mut task) = app.store.task(&id).cloned() {
-                        task.subtasks.push(step);
-                        app.store.upsert_task(task);
+        let queue_step = |app: &mut Self, task: String, subject: String, cx: &mut Context<Self>| {
+            let local_id = outbox::new_id();
+            app.queue(
+                Op::AddStep {
+                    task,
+                    local_id,
+                    subject,
+                },
+                cx,
+            );
+        };
+        let started = if self.offline_mode() {
+            queue_step(self, id, subject, cx);
+            true
+        } else {
+            let (task_id, text) = (id.clone(), subject.clone());
+            self.run(
+                cx,
+                move |s| s.call(|c| c.add_step(&task_id, &text, Timestamp::now())),
+                move |app, result, cx| match result {
+                    Ok(step) => {
+                        if let Some(mut task) = app.store.task(&id).cloned() {
+                            task.subtasks.push(step);
+                            app.store.upsert_task(task);
+                        }
                     }
-                }
-                Err(e) => app.fail("Adding the step", e),
-            },
-        );
+                    Err(e) if e.is_offline() => queue_step(app, id, subject, cx),
+                    Err(e) => app.fail("Adding the step", e),
+                },
+            )
+        };
         if started {
             self.new_step
                 .update(cx, |input, cx| input.set_value("", window, cx));
@@ -347,11 +423,22 @@ impl TodoApp {
         self.store.upsert_task(task);
         cx.notify();
         let (t, s_id) = (task_id.to_string(), step_id.to_string());
+        let op = Op::SetStep {
+            task: t.clone(),
+            step: s_id.clone(),
+            done,
+        };
+        if self.offline_mode() {
+            self.queue(op, cx);
+            return;
+        }
         self.run(
             cx,
             move |s| s.call(|c| c.set_step_completed(&t, &s_id, done)),
-            move |app, result, _| {
-                if let Err(e) = result {
+            move |app, result, cx| match result {
+                Ok(_) => {}
+                Err(e) if e.is_offline() => app.queue(op, cx),
+                Err(e) => {
                     app.store.upsert_task(old);
                     app.fail("Saving the step", e);
                 }

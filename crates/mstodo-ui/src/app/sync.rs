@@ -26,7 +26,12 @@ impl TodoApp {
                         let session = Arc::new(session);
                         app.start_realtime(&session);
                         app.session = Some(session);
-                        app.sync(cx);
+                        // Changes made offline go first: a reload would only show them undone.
+                        if app.outbox.is_empty() {
+                            app.sync(cx);
+                        } else {
+                            app.drain(cx);
+                        }
                     }
                     Err((e, broker)) => {
                         app.broker = Some(broker);
@@ -79,6 +84,7 @@ impl TodoApp {
                     Ok((mut store, failed)) => {
                         // Edits still on their way would flash back to the server's old values.
                         app.pending.reapply(&mut store);
+                        app.outbox.reapply(&mut store);
                         app.store = store;
                         app.status = if failed.is_empty() {
                             Status::Synced(Timestamp::now())
@@ -108,6 +114,99 @@ impl TodoApp {
                     log::warn!("saving the snapshot: {e}");
                 }
             });
+        }
+    }
+
+    /// Nowhere to send changes right now (or something earlier still waits): keep them instead.
+    pub(super) fn offline_mode(&self) -> bool {
+        self.session.is_none() || !self.outbox.is_empty()
+    }
+
+    /// Keep a change for later: show it, write it to disk, send it when the server answers.
+    pub(super) fn queue(&mut self, op: Op, cx: &mut Context<Self>) {
+        op.apply(&mut self.store);
+        self.outbox.push(op);
+        self.save_outbox();
+        self.fix_selection();
+        self.save();
+        cx.notify();
+    }
+
+    fn save_outbox(&self) {
+        if let Some(path) = &self.outbox_path
+            && let Err(e) = self.outbox.save(path)
+        {
+            log::warn!("saving the outbox: {e}");
+        }
+    }
+
+    /// Send the waiting changes, one at a time, then reload. A lost connection stops it quietly;
+    /// `tick` tries again later. A change the server refuses is dropped with a notice, so it
+    /// cannot block the ones behind it.
+    pub(super) fn drain(&mut self, cx: &mut Context<Self>) {
+        if self.session.is_none() {
+            return;
+        }
+        let Some(op) = self.outbox.start() else {
+            return;
+        };
+        self.last_drain = Some(Instant::now());
+        let sent = op.clone();
+        self.run(
+            cx,
+            move |s| op.send(s),
+            move |app, result, cx| {
+                let done = match &result {
+                    Ok(_) => true,
+                    Err(e) if e.is_offline() => false,
+                    Err(e) => {
+                        log::warn!("outbox: dropping a change the server refused: {e}");
+                        // A gone target (404) is nothing to report: the change has no meaning now.
+                        if !matches!(e, mstodo_api::Error::Status(404)) {
+                            app.toast = Some(format!("A change made offline was refused: {e}"));
+                        }
+                        true
+                    }
+                };
+                app.outbox.finish(done);
+                if !done {
+                    app.status = Status::Error("Offline".into());
+                    return;
+                }
+                match result {
+                    Ok(Some((local, real))) => app.remap(&local, &real),
+                    Ok(None) => {}
+                    // What it would have made never exists: forget what depended on it.
+                    Err(_) => {
+                        if let Some(made) = sent.creates() {
+                            app.outbox.forget(made);
+                            app.store.remove_task(made);
+                            app.store.remove_folder(made);
+                            app.fix_selection();
+                        }
+                    }
+                }
+                app.save_outbox();
+                if app.outbox.is_empty() {
+                    app.sync(cx);
+                } else {
+                    app.drain(cx);
+                }
+            },
+        );
+    }
+
+    /// The server made `real` for `local`: swap it in the store, the queue and the UI's pointers.
+    fn remap(&mut self, local: &str, real: &str) {
+        self.store.remap_id(local, real);
+        self.outbox.remap(local, real);
+        for slot in [&mut self.selected, &mut self.cursor] {
+            if slot.as_deref() == Some(local) {
+                *slot = Some(real.to_string());
+            }
+        }
+        if self.view == View::Folder(local.to_string()) {
+            self.view = View::Folder(real.to_string());
         }
     }
 
@@ -193,7 +292,17 @@ impl TodoApp {
         if self.session.is_some() && age > 5 * 60 && self.sync_due.is_none() {
             self.sync_due = Some(Instant::now());
         }
-        if self.sync_due.is_some_and(|due| Instant::now() >= due) && self.pending.is_empty() {
+        if !self.outbox.is_empty()
+            && self
+                .last_drain
+                .is_none_or(|at| at.elapsed() >= Duration::from_secs(15))
+        {
+            self.drain(cx);
+        }
+        if self.sync_due.is_some_and(|due| Instant::now() >= due)
+            && self.pending.is_empty()
+            && self.outbox.is_empty()
+        {
             self.sync(cx);
         }
         if self
@@ -237,7 +346,7 @@ impl TodoApp {
             .filter(|_| event.kind == "Task" && upsert)
             .and_then(|p| serde_json::from_value::<Task>(p).ok());
         match task {
-            Some(task) if self.pending.is_busy(&task.id) => {}
+            Some(task) if self.pending.is_busy(&task.id) || self.outbox.touches(&task.id) => {}
             Some(task) => {
                 self.store.upsert_task(task);
                 cx.notify();

@@ -7,6 +7,7 @@ pub mod kitty;
 pub mod nav;
 pub mod note;
 pub mod order;
+pub mod outbox;
 pub mod paths;
 pub mod pending;
 pub mod session;
@@ -17,6 +18,7 @@ pub mod ui_settings;
 pub mod update;
 pub mod window_state;
 
+pub use outbox::Outbox;
 pub use pending::Pending;
 pub use session::Session;
 pub use store::{Store, View};

@@ -40,10 +40,11 @@ use jiff::civil::{Date, Weekday};
 use jiff::{Timestamp, ZonedDateTime};
 use mstodo_api::{Broker, Folder, RealtimeEvent, Task, patch};
 use mstodo_core::order;
+use mstodo_core::outbox::{self, Op};
 use mstodo_core::ui_settings::{self, UiSettings};
 use mstodo_core::update::{self, Release};
 use mstodo_core::window_state::{self, WindowState};
-use mstodo_core::{Pending, Session, Store, View, highlight, nav, note, snapshot, time};
+use mstodo_core::{Outbox, Pending, Session, Store, View, highlight, nav, note, snapshot, time};
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
@@ -96,6 +97,11 @@ pub struct TodoApp {
     syncing: bool,
     /// Task edits not confirmed yet: one request in flight per task, later ones merged.
     pending: Pending,
+    /// Changes made offline, sent in order once the server answers (`outbox.json`).
+    outbox: Outbox,
+    outbox_path: Option<PathBuf>,
+    /// When the outbox was last tried: a failed try waits a while before the next.
+    last_drain: Option<Instant>,
     /// Rows keep their screen order and section until this moment after a click
     /// (view, (id, was in the completed section), until).
     frozen: Option<(View, Shown, Instant)>,
@@ -297,10 +303,13 @@ impl TodoApp {
         focus.focus(window, cx);
 
         let snapshot = snapshot::default_path();
-        let store = snapshot
+        let mut store = snapshot
             .as_deref()
             .and_then(snapshot::load)
             .unwrap_or_default();
+        let outbox_path = outbox::default_path();
+        let outbox = outbox_path.as_deref().map(Outbox::load).unwrap_or_default();
+        outbox.reapply(&mut store);
         // A first run has no snapshot yet, so a saved list is not known: My Day until the next start.
         let view = store.view_for(ui.default_list.as_deref());
         let mut app = TodoApp {
@@ -323,6 +332,9 @@ impl TodoApp {
             sync_due: None,
             syncing: false,
             pending: Pending::default(),
+            outbox,
+            outbox_path,
+            last_drain: None,
             frozen: None,
             open_expanded: true,
             done_expanded: false,

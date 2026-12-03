@@ -4,18 +4,36 @@ use super::*;
 
 impl TodoApp {
     pub(super) fn add_list(&mut self, name: String, window: &mut Window, cx: &mut Context<Self>) {
-        let started = self.run(
-            cx,
-            move |s| s.call(|c| c.create_folder(&name, Timestamp::now())),
-            |app, result, _| match result {
-                Ok(folder) => {
-                    app.view = View::Folder(folder.id.clone());
-                    app.store.set_folder_tasks(&folder.id, Vec::new());
-                    app.store.upsert_folder(folder);
-                }
-                Err(e) => app.fail("Creating the list", e),
-            },
-        );
+        let queue_list = |app: &mut Self, name: String, cx: &mut Context<Self>| {
+            let local_id = outbox::new_id();
+            app.queue(
+                Op::CreateFolder {
+                    local_id: local_id.clone(),
+                    name,
+                },
+                cx,
+            );
+            app.view = View::Folder(local_id);
+        };
+        let started = if self.offline_mode() {
+            queue_list(self, name, cx);
+            true
+        } else {
+            let text = name.clone();
+            self.run(
+                cx,
+                move |s| s.call(|c| c.create_folder(&text, Timestamp::now())),
+                move |app, result, cx| match result {
+                    Ok(folder) => {
+                        app.view = View::Folder(folder.id.clone());
+                        app.store.set_folder_tasks(&folder.id, Vec::new());
+                        app.store.upsert_folder(folder);
+                    }
+                    Err(e) if e.is_offline() => queue_list(app, name, cx),
+                    Err(e) => app.fail("Creating the list", e),
+                },
+            )
+        };
         if started {
             self.new_list
                 .update(cx, |input, cx| input.set_value("", window, cx));
@@ -26,11 +44,19 @@ impl TodoApp {
         let View::Folder(id) = self.view.clone() else {
             return;
         };
+        if self.offline_mode() {
+            return self.queue(Op::RenameFolder { list: id, name }, cx);
+        }
+        let op = Op::RenameFolder {
+            list: id.clone(),
+            name: name.clone(),
+        };
         self.run(
             cx,
             move |s| s.call(|c| c.rename_folder(&id, &name)),
-            |app, result, _| match result {
+            move |app, result, cx| match result {
                 Ok(folder) => app.store.upsert_folder(folder),
+                Err(e) if e.is_offline() => app.queue(op, cx),
                 Err(e) => app.fail("Renaming the list", e),
             },
         );
@@ -51,14 +77,21 @@ impl TodoApp {
         if changes.is_empty() {
             return;
         }
-        if self.session.is_none() {
-            self.run(cx, |_| Ok(()), |_, _, _| {});
-            return;
-        }
         for (list, at) in &changes {
             self.store.set_folder_order(list, patch::millis(*at));
         }
         cx.notify();
+        let ops: Vec<Op> = changes
+            .iter()
+            .map(|(list, at)| Op::MoveFolder {
+                list: list.clone(),
+                at: patch::millis(*at),
+            })
+            .collect();
+        if self.offline_mode() {
+            ops.into_iter().for_each(|op| self.queue(op, cx));
+            return;
+        }
         self.run(
             cx,
             move |s| {
@@ -67,8 +100,10 @@ impl TodoApp {
                 }
                 Ok(())
             },
-            |app, result, cx| {
-                if let Err(e) = result {
+            move |app, result, cx| match result {
+                Ok(()) => {}
+                Err(e) if e.is_offline() => ops.into_iter().for_each(|op| app.queue(op, cx)),
+                Err(e) => {
                     app.fail("Moving the list", e);
                     app.sync(cx);
                 }
@@ -77,15 +112,19 @@ impl TodoApp {
     }
 
     pub(super) fn delete_list(&mut self, id: String, cx: &mut Context<Self>) {
+        if self.offline_mode() {
+            return self.queue(Op::DeleteFolder { list: id }, cx);
+        }
         let call_id = id.clone();
         self.run(
             cx,
             move |s| s.call(|c| c.delete_folder(&call_id)),
-            move |app, result, _| match result {
+            move |app, result, cx| match result {
                 Ok(()) => {
                     app.store.remove_folder(&id);
                     app.fix_selection();
                 }
+                Err(e) if e.is_offline() => app.queue(Op::DeleteFolder { list: id }, cx),
                 Err(e) => app.fail("Deleting the list", e),
             },
         );
