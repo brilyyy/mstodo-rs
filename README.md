@@ -101,6 +101,15 @@ mstodo --new-todo   # bring it up with the new task input focused
 
 ## Install
 
+### macOS and Linux
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/brilyyy/mstodo-rs/master/install.sh | sh
+```
+
+Installs the latest release: `mstodo.app` into `/Applications` (Apple Silicon), or on x86_64 Linux
+the pacman or deb package (the tarball into `/usr/local` elsewhere; asks for `sudo`).
+
 ### Arch Linux
 
 ```sh
@@ -112,15 +121,6 @@ just install        # builds the package with makepkg and installs it
 This installs `/usr/bin/mstodo` and the app icon. Runtime dependencies: `webkit2gtk-4.1`,
 `gtk3`, `vulkan-icd-loader`, `libxkbcommon`, `wayland`, `fontconfig`. The tray icon needs a
 StatusNotifier host (on GNOME, the AppIndicator extension).
-
-### macOS
-
-There is no `.app` bundle yet. Run it from source:
-
-```sh
-just release
-./target/release/mstodo
-```
 
 ### Windows
 
