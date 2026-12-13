@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.0 (2026-12-14)
+
+### Changed
+- The window is drawn with Rune instead of GPUI (ADR-029). Same features and keys. Differences: the due date is typed (`2026-12-31`) instead of picked, the theme, list, font and update choices open a searchable chooser, text size and opacity use − / + buttons, and list order changes through the list menu (Move up / Move down) instead of dragging.
+
 ## 0.5.0 (2026-12-03)
 
 ### Added

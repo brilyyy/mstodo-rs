@@ -6,7 +6,7 @@
 
 **Microsoft To Do, as a native desktop app you can drive from the keyboard.**
 
-Written in Rust with [GPUI](https://www.gpui.rs). No Electron, no browser tab.
+Written in Rust with [Rune](https://github.com/anomalyco/rune). No Electron, no browser tab.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-0b0b2b?style=flat-square)](LICENSE)
 [![Rust 2024](https://img.shields.io/badge/rust-2024_edition-7c5cff?style=flat-square&logo=rust&logoColor=white)](Cargo.toml)
@@ -170,7 +170,7 @@ You need a Rust toolchain and [`just`](https://github.com/casey/just). On Linux,
 development packages of the dependencies above.
 
 ```sh
-just native      # run a debug build
+just run         # run a debug build
 just check       # fmt, clippy with warnings as errors, tests
 just release     # optimized binary in target/release/mstodo
 ```
@@ -185,7 +185,7 @@ just release     # optimized binary in target/release/mstodo
 | `mstodo-api` | HTTP client for the To Do web backend: models, endpoints, live updates |
 | `mstodo-core` | App state without UI: store, smart lists, sync, optimistic edits, offline snapshot |
 | `mstodo-broker` | The sign-in page that hands tokens to the app |
-| `mstodo-ui` | The GPUI app, binary `mstodo` |
+| `mstodo-ui` | The Rune app, binary `mstodo` |
 
 More in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), the reasons behind each choice in
 [`DECISIONS.md`](DECISIONS.md), and what changed per version in [`CHANGELOG.md`](CHANGELOG.md).

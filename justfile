@@ -3,8 +3,8 @@
 default:
     @just --list
 
-# Run the native GPUI client
-native *args:
+# Run the app (Rune)
+run *args:
     RUST_LOG=${RUST_LOG:-info} cargo run -p mstodo-ui -- {{args}}
 
 # Format, clippy with warnings as errors, tests
@@ -50,3 +50,8 @@ uninstall:
 clean:
     cargo clean
     rm -rf packaging/arch/src packaging/arch/pkg packaging/arch/*.pkg.tar.*
+
+# Render a Rune scene headless to target/snap/<scene>.png (`just snap detail --size 1200x800`)
+snap scene="default" *args:
+    mkdir -p target/snap
+    cargo run -q -p mstodo-ui -- --scene {{scene}} --snap target/snap/{{scene}}.png {{args}}

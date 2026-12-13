@@ -3,7 +3,7 @@ members = ["crates/*"]
 resolver = "3"
 
 [workspace.package]
-version = "0.5.0"
+version = "0.6.0"
 edition = "2024"
 license = "MIT"
 
@@ -15,11 +15,11 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
-# gpui-kit's docs: GPUI is slow unoptimized; this keeps debug builds usable.
-[profile.dev.package]
-gpui-pre = { opt-level = 3 }
-gpui-component = { opt-level = 3 }
-gpui-kit = { opt-level = 3 }
-taffy = { opt-level = 3 }
-rustybuzz = { opt-level = 3 }
-ttf-parser = { opt-level = 3 }
+# Rune is not on crates.io: pinned to one rev of its `dev` branch. Cargo does not inherit
+# [patch.crates-io] from a git dependency, so Rune's own patches are repeated here at the same rev.
+[patch.crates-io]
+winit = { git = "https://github.com/anomalyco/rune", rev = "d927ed030fba6840c427fa7cb0f1941cdb8ef5b5" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "d927ed030fba6840c427fa7cb0f1941cdb8ef5b5" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "d927ed030fba6840c427fa7cb0f1941cdb8ef5b5" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "d927ed030fba6840c427fa7cb0f1941cdb8ef5b5" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "d927ed030fba6840c427fa7cb0f1941cdb8ef5b5" }

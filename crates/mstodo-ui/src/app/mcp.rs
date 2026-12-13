@@ -1,16 +1,15 @@
 //! Requests from `mstodo-mcp` (AI agents): answered from the store; edits take the same path as
 //! clicks, so they show at once, save in the background and wait in the outbox when offline.
 
-use super::*;
+use super::State;
+use super::clock::{now_local, today};
+use super::edits::Created;
 use mstodo_mcp::{Action, Outcome};
+use serde_json::Value;
+use std::sync::mpsc;
 
-impl TodoApp {
-    pub(super) fn on_mcp(
-        &mut self,
-        line: String,
-        reply: mpsc::Sender<Option<String>>,
-        cx: &mut Context<Self>,
-    ) {
+impl State {
+    pub fn on_mcp(&mut self, line: String, reply: mpsc::Sender<Option<String>>) {
         let answer = match mstodo_mcp::handle(&self.store, &now_local(), &line) {
             Outcome::Reply(text) => Some(text),
             Outcome::None => None,
@@ -18,7 +17,7 @@ impl TodoApp {
                 id,
                 action: Action::Edit { task, patch },
             } => {
-                self.edit_task(&task, patch, cx);
+                self.edit_task(&task, patch);
                 Some(self.mcp_task(id, &task))
             }
             Outcome::Write {
@@ -30,7 +29,7 @@ impl TodoApp {
                         extra,
                     },
             } => {
-                let done: edits::Created = Box::new(move |app, made| {
+                let done: Created = Box::new(move |app, made| {
                     let text = match made {
                         Ok(task) => app.mcp_task(id, &task),
                         Err(msg) => mstodo_mcp::reply_err(id, &msg),
@@ -38,7 +37,7 @@ impl TodoApp {
                     reply.send(Some(text)).ok();
                 });
                 // Not connected never gets here: offline the task goes to the outbox at once.
-                self.create_task(folder, subject, extra, Some(done), cx);
+                self.create_task(folder, subject, extra, Some(done));
                 return;
             }
         };

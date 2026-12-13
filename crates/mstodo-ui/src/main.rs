@@ -1,114 +1,115 @@
-//! mstodo: native Microsoft To Do client (ADR-018, docs/ARCHITECTURE.md).
+//! mstodo: native Microsoft To Do client (ADR-018, docs/ARCHITECTURE.md), drawn with Rune.
 
 mod app;
-mod assets;
-mod instance;
-mod keys;
-mod look;
-mod signin;
-mod sound;
-mod titles;
-mod tray;
+mod platform;
+mod ui;
 
-use gpui_kit::component::{Theme, TitleBar};
-use gpui_kit::*;
-use instance::Command;
-use mstodo_core::window_state;
+use app::{Jobs, State};
+use platform::instance::{self, Command};
+use rune::{App, AppSpec, Tx};
 
-/// The saved size, kept inside the display and above the layout's minimum; centered by the compositor.
-fn window_bounds(cx: &App) -> WindowBounds {
-    let saved = window_state::default_path()
-        .as_deref()
-        .map(window_state::load)
+const APP_ID: &str = "mstodo";
+
+/// Hand what other threads bring (second launches, MCP lines) to the window's thread.
+fn forward(
+    handle: rune::AppHandle<State>,
+    commands: std::sync::mpsc::Receiver<Command>,
+    mcp: std::sync::mpsc::Receiver<instance::McpRequest>,
+) {
+    let for_commands = handle.clone();
+    std::thread::spawn(move || {
+        while let Ok(command) = commands.recv() {
+            for_commands.update(move |state: &mut State, tx: &mut Tx| {
+                state.command(command);
+                ui::fx::drain(state, tx);
+            });
+        }
+    });
+    std::thread::spawn(move || {
+        while let Ok((line, reply)) = mcp.recv() {
+            handle.update(move |state: &mut State, tx: &mut Tx| {
+                state.on_mcp(line, reply);
+                ui::fx::drain(state, tx);
+            });
+        }
+    });
+}
+
+/// Call `State::tick` twice a second.
+fn ticker(handle: rune::AppHandle<State>) {
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(app::TICK);
+            handle.update(|state: &mut State, tx: &mut Tx| {
+                state.tick();
+                ui::fx::drain(state, tx);
+            });
+        }
+    });
+}
+
+/// The size of the last session, kept within sensible bounds.
+fn start_size() -> (f32, f32) {
+    let saved = mstodo_core::window_state::default_path()
+        .map(|p| mstodo_core::window_state::load(&p))
         .unwrap_or_default();
-    // Wayland reports no primary display at startup, but it does list the displays.
-    let display = cx
-        .primary_display()
-        .or_else(|| cx.displays().into_iter().next())
-        .map(|d| {
-            let size = d.bounds().size;
-            (f32::from(size.width), f32::from(size.height))
-        });
-    let (width, height) = saved.fit(display);
-    let bounds = Bounds::centered(None, size(px(width), px(height)), cx);
-    if saved.maximized {
-        WindowBounds::Maximized(bounds)
-    } else {
-        WindowBounds::Windowed(bounds)
-    }
+    saved.fit(None)
 }
 
 fn main() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
-    let args: Vec<String> = std::env::args().collect();
-    let (commands, mcp) = match instance::claim(Command::from_args(&args)) {
-        Ok(Some(rx)) => rx,
-        Ok(None) => return,
-        Err(e) => {
-            eprintln!("mstodo: single-instance socket: {e}");
-            std::process::exit(1);
+    let headless = rune::is_headless();
+    let channels = if headless {
+        None
+    } else {
+        let args: Vec<String> = std::env::args().collect();
+        match instance::claim(Command::from_args(&args)) {
+            Ok(Some(rx)) => Some(rx),
+            Ok(None) => return,
+            Err(e) => {
+                eprintln!("mstodo: single-instance socket: {e}");
+                std::process::exit(1);
+            }
         }
     };
-    let (tray_tx, tray_rx) = std::sync::mpsc::channel();
-    #[cfg_attr(not(windows), allow(unused_variables))]
-    let tray = tray::spawn(tray_tx);
+    rune::set_app_id(APP_ID);
 
-    application().with_assets(assets::AppAssets).run(move |cx| {
-        gpui_kit::init(cx);
-        #[cfg(all(target_os = "macos", not(debug_assertions)))]
-        assets::set_dock_icon();
-        Theme::sync_system_appearance(None, cx);
-        // GNOME draws no server-side decorations: the app's TitleBar draws them (drag, buttons).
-        let options = WindowOptions {
-            titlebar: Some(TitlebarOptions {
-                title: Some("mstodo".into()),
-                ..TitleBar::title_bar_options()
-            }),
-            window_bounds: Some(window_bounds(cx)),
-            window_min_size: Some(size(
-                px(window_state::MIN_SIZE.0),
-                px(window_state::MIN_SIZE.1),
-            )),
-            app_id: Some("mstodo".into()),
-            ..TitleBar::window_options()
-        };
-        let channels = app::Channels {
-            commands,
-            tray: tray_rx,
-            mcp,
-        };
-        let (main, _) = open_window(options, cx, move |window, cx| {
-            cx.new(|cx| app::TodoApp::new(channels, window, cx))
-        })
-        .expect("open the window");
-        // macOS: the close button hides the app (the Dock icon brings it back) instead of quitting,
-        // as on any Mac app; Ctrl+Q still quits.
-        #[cfg(target_os = "macos")]
-        main.update(cx, |_, window, cx| {
-            window.on_window_should_close(cx, |_, cx| {
-                cx.hide();
-                false
-            })
-        })
-        .ok();
-        // Windows: with a tray icon, the close button minimizes instead of quitting; the tray's Quit
-        // and Ctrl+Q still quit. Without a tray there would be no way back, so it closes.
-        #[cfg(windows)]
-        if tray {
-            main.update(cx, |_, window, cx| {
-                window.on_window_should_close(cx, |window, _| {
-                    window.minimize_window();
-                    false
-                })
-            })
-            .ok();
+    let spec = AppSpec::<State> {
+        min_size: Some(mstodo_core::window_state::MIN_SIZE),
+        scenes: app::scenes::SCENES,
+        ..AppSpec::without_init("mstodo", start_size(), ui::view)
+    };
+    let app = App::new_with(spec, || State::blank(Jobs::manual()));
+    if let Some((commands, mcp)) = channels {
+        forward(app.handle(), commands, mcp);
+        ticker(app.handle());
+    }
+    let handle = app.handle();
+    let init_handle = handle.clone();
+    let ready_handle = handle.clone();
+    let tray = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let tray_slot = tray.clone();
+    app.init(move || {
+        if headless {
+            return app::scenes::demo(Jobs::manual());
         }
-        // The sign-in window (macOS, Windows) must not keep the app alive without its main window.
-        cx.on_window_closed(move |cx, id| {
-            if id == main.window_id() || cx.windows().is_empty() {
-                cx.quit();
-            }
-        })
-        .detach();
-    });
+        let mut state = State::load(Jobs::Live(init_handle));
+        state.start(platform::signin::SignIn::start());
+        state
+    })
+    .on_key_capture(ui::hooks::on_key)
+    .keep_running()
+    .on_focus(ui::hooks::on_focus)
+    .on_window_geometry(ui::hooks::on_geometry)
+    .on_close_request(ui::hooks::on_close_request)
+    .on_ready(move |_| {
+        if !headless {
+            let installed = platform::tray::install(ready_handle.clone());
+            let has_tray = installed.is_some();
+            *tray_slot.lock().expect("tray slot") = installed;
+            ready_handle.update(move |s: &mut State, _| s.tray = has_tray);
+        }
+    })
+    .run();
+    drop(tray);
 }

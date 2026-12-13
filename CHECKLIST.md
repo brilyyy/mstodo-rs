@@ -33,9 +33,9 @@ Only what the automated checks cannot reach (ADR-007). Automated: `cargo test`, 
 
 > Sections above checked the Kuro-port wrapper; superseded, the wrapper was removed (ADR-019).
 
-## Native client (N1-N5, `just smoke`, `just native`)
+## Native client (N1-N5, `just smoke`, `just run`)
 - [x] `just smoke` passes end to end (token from the broker, every call, guessed undo bodies, list cleaned up); note what it prints for realtime events
-- [ ] `just native`: first start shows the sign-in window only when the session expired; tasks appear
+- [ ] `just run`: first start shows the sign-in window only when the session expired; tasks appear
 - [ ] Lists, counts and tasks match the web app (default list, custom lists, Assigned to me, Flagged email)
 - [ ] Add a task in a list, in My Day, Important and Planned: it lands in the right place
 - [ ] Complete / reopen, important, My Day on/off, due date set/clear, reminder preset/remove, repeat set/never, note save, rename, steps add/check, delete (with confirm)
@@ -48,11 +48,11 @@ Only what the automated checks cannot reach (ADR-007). Automated: `cargo test`, 
 - [ ] Tray (with the AppIndicator extension): Show, New to-do, Quit
 - [ ] Dark/light follows the system setting
 
-- [ ] After the `mstodo-tauri` → `mstodo-broker` rename: `just native` starts without a new sign-in (same WebKit data dir, identifier unchanged); sign-in appears again means the identifier changed by mistake
+- [ ] After the `mstodo-tauri` → `mstodo-broker` rename: `just run` starts without a new sign-in (same WebKit data dir, identifier unchanged); sign-in appears again means the identifier changed by mistake
 - [ ] `pacman -Ql mstodo-rs` after reinstall: only `mstodo` in /usr/bin (no `mstodo-broker`, no `mstodo-rs`)
 
 ## Broker without Tauri (ADR-027)
-- [ ] Linux: `just native` after the upgrade asks for no new sign-in (old data dir reused); no window shows while signed in
+- [ ] Linux: `just run` after the upgrade asks for no new sign-in (old data dir reused); no window shows while signed in
 - [ ] Linux: signed out, the GTK sign-in window appears; closing it and pressing "Show sign-in page" brings it back
 - [ ] macOS: one Dock icon; signed out, a "Sign in to Microsoft To Do" window opens ("Get started"), sign-in incl. MFA works by mouse and keyboard
 - [ ] macOS: after sign-in that window closes by itself, "Synced" shows, typing and Ctrl+N / j / k work in the main window; restart needs no new sign-in
@@ -84,7 +84,7 @@ Only what the automated checks cannot reach (ADR-007). Automated: `cargo test`, 
 - [ ] Settings (gear at the top right, or Ctrl+,): Theme, Default list (restart opens on it; delete that list and restart: My Day), Font, Text size, Opacity; each change applies at once and is still there after a restart (`~/.config/mstodo-rs/ui.toml`, mode 600)
 - [ ] Theme: "Follow the system" tracks the GNOME dark/light switch; Light and Dark ignore it; the list holds every kitty theme marked (light)/(dark) and typing filters it; try a light kitty theme (e.g. a Solarized Light), a dark one (e.g. Dracula) and a low-contrast one (e.g. a Gruvbox or Nord): text, row meta text ("Note", "Due …"), sidebar, inputs, the date picker, menus, dialogs and the error line are readable in each
 - [ ] Theme without kitty themes (`mv ~/.cache/kitty/kitty-themes.zip /tmp/` then restart): the dialog says to run `kitten themes`; put it back afterwards
-- [ ] Theme file: copy a gpui-component theme JSON into `~/.config/mstodo-rs/themes/`, restart: it shows under Theme; a broken JSON file is skipped with a warning in the log
+- [ ] Theme file: copy a theme-set JSON into `~/.config/mstodo-rs/themes/`, restart: it shows under Theme; a broken JSON file is skipped with a warning in the log
 - [ ] Font: pick another family (search works), then "Theme default"; Text size 13 and 20: the whole UI scales, rows and dialogs still fit at 360 px
 - [ ] Opacity 80% and 60%: click another window: mstodo turns see-through, text stays sharp enough and readable over a white and over a dark wallpaper or window; click back: fully opaque at once. "Off" keeps it opaque
 - [ ] Edit `ui.toml` into nonsense, restart: defaults, the file is untouched; change a setting: the broken file is kept as `ui.toml.invalid`
