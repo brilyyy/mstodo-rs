@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2 (2026-12-14)
+
+### Fixed
+- On Windows, opening the release build of mstodo no longer opens a console window alongside the app.
+
 ## 0.6.1 (2026-12-14)
 
 ### Changed

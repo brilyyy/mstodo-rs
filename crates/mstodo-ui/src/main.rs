@@ -1,5 +1,7 @@
 //! mstodo: native Microsoft To Do client (ADR-018, docs/ARCHITECTURE.md), drawn with Rune.
 
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod app;
 mod platform;
 mod ui;
