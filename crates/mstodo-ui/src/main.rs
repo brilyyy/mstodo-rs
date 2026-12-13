@@ -95,17 +95,34 @@ fn main() {
         if headless {
             return app::scenes::demo(Jobs::manual());
         }
-        let mut state = State::load(Jobs::Live(init_handle));
-        state.start(platform::signin::SignIn::start());
-        state
+        let state = State::load(Jobs::Live(init_handle));
+        // Child webviews on macOS and Windows need the native handle from on_ready.
+        #[cfg(any(target_os = "macos", windows))]
+        return state;
+        #[cfg(not(any(target_os = "macos", windows)))]
+        {
+            let mut state = state;
+            state.start(platform::signin::SignIn::start());
+            state
+        }
     })
     .on_key_capture(ui::hooks::on_key)
     .keep_running()
     .on_focus(ui::hooks::on_focus)
     .on_window_geometry(ui::hooks::on_geometry)
     .on_close_request(ui::hooks::on_close_request)
-    .on_ready(move |_| {
+    .on_ready(move |_window| {
         if !headless {
+            #[cfg(any(target_os = "macos", windows))]
+            {
+                let window = _window.clone();
+                ready_handle.update(move |state, _| {
+                    let signin = window
+                        .with_raw_handle(|parent| platform::signin::SignIn::attach(&parent))
+                        .and_then(|result| result);
+                    state.start(signin);
+                });
+            }
             let installed = platform::tray::install(ready_handle.clone());
             let has_tray = installed.is_some();
             *tray_slot.lock().expect("tray slot") = installed;

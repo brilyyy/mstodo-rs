@@ -4,6 +4,7 @@
 
 ### Fixed
 - On Windows, opening the release build of mstodo no longer opens a console window alongside the app.
+- Restore Windows and macOS builds by attaching the sign-in webview once the Rune window is ready.
 
 ## 0.6.1 (2026-12-14)
 
