@@ -14,6 +14,11 @@ Written in Rust with [Rune](https://github.com/anomalyco/rune). No Electron, no 
 [![macOS](https://img.shields.io/badge/macOS-from_source-8fa8ff?style=flat-square&logo=apple&logoColor=white)](#macos)
 [![Windows](https://img.shields.io/badge/windows-zip_(untested)-7cc4ff?style=flat-square&logo=windows&logoColor=white)](#windows)
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/media/my-day-light.png">
+  <img src="docs/media/my-day-dark.png" width="100%" alt="My Day in mstodo with the launch page task selected, two of three steps complete, a reminder and a note">
+</picture>
+
 </div>
 
 ---
@@ -31,19 +36,15 @@ lists, steps, reminders and My Day stay in sync with the phone and web apps.
 > [!NOTE]
 > mstodo is an unofficial client. It is not affiliated with or endorsed by Microsoft.
 
-## Screenshots
+<details>
+<summary>More screenshots · Compact layout and command palette</summary>
 
-<div align="center">
+<p align="center">
+  <img src="docs/media/compact.png" width="35%" alt="Studio tasks in a narrow window with the task input at the bottom">
+  <img src="docs/media/commands.png" width="63.33%" alt="Command palette filtered to due date actions">
+</p>
 
-<img src="docs/media/pin-fade.gif" width="720" alt="Pinning the window on top; it fades while another window has focus and comes back when clicked">
-
-[Watch it as a video](docs/media/pin-fade.mp4)
-
-<img src="docs/media/focused.png" width="360" alt="mstodo with focus"> <img src="docs/media/pinned-faded.png" width="360" alt="mstodo pinned and faded over an editor">
-
-<img src="docs/media/settings.png" width="520" alt="Settings: theme, font, text size and opacity">
-
-</div>
+</details>
 
 ## What it does
 
