@@ -173,7 +173,7 @@ impl State {
                         app.refresh_folder(folder);
                     }
                 }
-                Err(e) if e.is_offline() => {
+                Err(e) if app.defer_write(&e) => {
                     let body = app.pending.take(&id).unwrap_or_default();
                     app.queue(Op::Patch {
                         folder,
@@ -268,7 +268,7 @@ impl State {
                         }
                         Ok(id)
                     }
-                    Err(e) if e.is_offline() => Ok(app.queue_task(args.0, args.1, args.2)),
+                    Err(e) if app.defer_write(&e) => Ok(app.queue_task(args.0, args.1, args.2)),
                     Err(e) => {
                         let msg = format!("Adding the task failed: {e}");
                         app.fail("Adding the task", e);
@@ -364,7 +364,7 @@ impl State {
             move |s| s.call(|c| c.delete_task(&call_id)),
             move |app, result| match result {
                 Ok(()) => {}
-                Err(e) if e.is_offline() => app.queue(Op::DeleteTask { task: id }),
+                Err(e) if app.defer_write(&e) => app.queue(Op::DeleteTask { task: id }),
                 Err(e) => {
                     app.store.upsert_task(old);
                     app.fail("Deleting the task", e);
@@ -400,7 +400,7 @@ impl State {
                             app.store.upsert_task(task);
                         }
                     }
-                    Err(e) if e.is_offline() => queue_step(app, id, subject),
+                    Err(e) if app.defer_write(&e) => queue_step(app, id, subject),
                     Err(e) => app.fail("Adding the step", e),
                 },
             )
@@ -434,7 +434,7 @@ impl State {
             move |s| s.call(|c| c.set_step_completed(&t, &s_id, done)),
             move |app, result| match result {
                 Ok(_) => {}
-                Err(e) if e.is_offline() => app.queue(op),
+                Err(e) if app.defer_write(&e) => app.queue(op),
                 Err(e) => {
                     app.store.upsert_task(old);
                     app.fail("Saving the step", e);

@@ -297,7 +297,7 @@ fn steps(state: &State, vm: &DetailVm, look: &Look) -> El {
         let mut label = text(subject.clone())
             .font(look.ty.body)
             .color(if done { pal.muted } else { pal.fg })
-            .wrap()
+            .wrap_anywhere()
             .grow(1.)
             .shrink();
         if done {
@@ -356,6 +356,7 @@ pub fn detail(state: &State, vm: &DetailVm, full: bool, look: &Look) -> El {
     };
     let title = text_input(&state.inputs.title, look.ty.big)
         .key("title")
+        .wrap_anywhere()
         .focus_ring(2., 3., pal.accent)
         .label("Task name")
         .color(if vm.done { pal.muted } else { pal.fg })
@@ -389,6 +390,7 @@ pub fn detail(state: &State, vm: &DetailVm, full: bool, look: &Look) -> El {
         .child(
             text_input(&state.inputs.note, look.ty.body)
                 .key("note")
+                .wrap_anywhere()
                 .label("Note")
                 .placeholder("Add a note…", pal.muted)
                 .color(pal.fg)

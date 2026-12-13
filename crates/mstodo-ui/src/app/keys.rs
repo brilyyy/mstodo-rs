@@ -216,7 +216,7 @@ fn build() -> Table {
     add(
         "Task",
         "d d  Delete",
-        "Delete",
+        "Delete task, or custom list in LISTS mode",
         &[
             (&["d", "d"], Tasks, DeleteTask),
             (&["delete"], Tasks, DeleteTask),
@@ -435,6 +435,13 @@ impl State {
             return false;
         }
         match resolve(&mut self.pending_key, event, typing) {
+            Some(Action::DeleteTask) if self.lists_focus => {
+                // Protected lists must not fall through to the task under the cursor.
+                if let Some(id) = self.main_vm().editable_list {
+                    self.dialog = Dialog::Confirm(Confirm::DeleteList(id));
+                }
+                true
+            }
             Some(action) => {
                 self.act(action);
                 true

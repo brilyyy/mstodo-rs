@@ -34,7 +34,7 @@ impl State {
                         app.store.set_folder_tasks(&folder.id, Vec::new());
                         app.store.upsert_folder(folder);
                     }
-                    Err(e) if e.is_offline() => queue_list(app, name),
+                    Err(e) if app.defer_write(&e) => queue_list(app, name),
                     Err(e) => app.fail("Creating the list", e),
                 },
             )
@@ -64,7 +64,7 @@ impl State {
             move |s| s.call(|c| c.rename_folder(&id, &name)),
             move |app, result| match result {
                 Ok(folder) => app.store.upsert_folder(folder),
-                Err(e) if e.is_offline() => app.queue(op),
+                Err(e) if app.defer_write(&e) => app.queue(op),
                 Err(e) => app.fail("Renaming the list", e),
             },
         );
@@ -108,7 +108,7 @@ impl State {
             },
             move |app, result| match result {
                 Ok(()) => {}
-                Err(e) if e.is_offline() => ops.into_iter().for_each(|op| app.queue(op)),
+                Err(e) if app.defer_write(&e) => ops.into_iter().for_each(|op| app.queue(op)),
                 Err(e) => {
                     app.fail("Moving the list", e);
                     app.sync();
@@ -129,7 +129,7 @@ impl State {
                     app.store.remove_folder(&id);
                     app.fix_selection();
                 }
-                Err(e) if e.is_offline() => app.queue(Op::DeleteFolder { list: id }),
+                Err(e) if app.defer_write(&e) => app.queue(Op::DeleteFolder { list: id }),
                 Err(e) => app.fail("Deleting the list", e),
             },
         );

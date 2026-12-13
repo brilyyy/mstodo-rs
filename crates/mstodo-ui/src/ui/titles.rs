@@ -1,4 +1,4 @@
-//! A task title: the `word:` prefix as a clickable badge, then the rest with its tokens colored
+//! A task title: highlighted text and a separate clickable prefix for the metadata row
 //! (`mstodo_core::highlight`). Display only; the stored title is untouched.
 
 use super::theme::Look;
@@ -45,7 +45,6 @@ fn badge(task_id: &str, label: &str, look: &Look, done: bool) -> El {
         .label(format!("Show only {key}: tasks"))
         .help(format!("Show only {key}: tasks"))
         .cursor(Cursor::Pointer)
-        .mt(2.)
         .px(6.)
         .radius(4.)
         .fill(base.alpha(TINT))
@@ -61,7 +60,7 @@ fn badge(task_id: &str, label: &str, look: &Look, done: bool) -> El {
 }
 
 /// The title cell of a task row.
-pub fn title(task_id: &str, subject: &str, done: bool, look: &Look) -> El {
+pub fn title(task_id: &str, subject: &str, done: bool, look: &Look) -> (El, Option<El>) {
     let parsed = highlight::parse(subject);
     let mut spans: Vec<Span> = parsed
         .spans
@@ -77,15 +76,13 @@ pub fn title(task_id: &str, subject: &str, done: bool, look: &Look) -> El {
     }
     .font(look.ty.body)
     .color(body_color)
-    .wrap()
-    .grow(1.)
-    .shrink();
+    .wrap_anywhere()
+    .w_full();
     if done {
         body = body.strike(0, parsed.rest.len(), None);
     }
-    let mut cell = row().w_full().gap(8.).items_start();
-    if let Some(prefix) = parsed.prefix {
-        cell = cell.child(badge(task_id, prefix, look, done));
-    }
-    cell.child(body)
+    let tag = parsed
+        .prefix
+        .map(|prefix| badge(task_id, prefix, look, done));
+    (body, tag)
 }

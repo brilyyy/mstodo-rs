@@ -60,6 +60,7 @@ pub struct State {
     realtime: Option<mpsc::Receiver<RealtimeEvent>>,
     last_sync: Option<Timestamp>,
     sync_due: Option<Instant>,
+    retry_secs: u64,
     syncing: bool,
     /// Task edits not confirmed yet: one request in flight per task, later ones merged.
     pending: Pending,
@@ -123,6 +124,7 @@ impl State {
             realtime: None,
             last_sync: None,
             sync_due: None,
+            retry_secs: 0,
             syncing: false,
             pending: Pending::default(),
             outbox: Outbox::default(),

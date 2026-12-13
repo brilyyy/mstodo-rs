@@ -35,6 +35,7 @@ impl State {
             self.sync_due = Some(Instant::now());
         }
         if !self.outbox.is_empty()
+            && !self.waiting_for_service()
             && self
                 .last_drain
                 .is_none_or(|at| at.elapsed() >= Duration::from_secs(15))

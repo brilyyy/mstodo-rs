@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.1 (2026-12-14)
+
+### Changed
+- In LISTS mode, press `dd` or `Delete` to delete a custom list. In the confirmation dialog, press `Enter` to delete or `Esc` to cancel.
+- Task badges now sit below the title, alongside dates and notes. List headers have more space above the task count.
+
+### Fixed
+- Long names wrap inside task rows, detail titles, steps and notes.
+- Sync retries after HTTP 503 with increasing delays. Changes that receive a 503 stay in the offline queue for the next attempt.
+
 ## 0.6.0 (2026-12-14)
 
 ### Changed

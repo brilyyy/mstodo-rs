@@ -57,6 +57,27 @@ impl State {
         self.realtime = Some(rx);
     }
 
+    // A 503 is temporary. Keep the snapshot and retry queued writes before reloading.
+    fn unavailable(&mut self) {
+        if !self.waiting_for_service() {
+            self.retry_secs = (self.retry_secs * 2).clamp(15, 300);
+            self.sync_due = Some(Instant::now() + Duration::from_secs(self.retry_secs));
+        }
+        self.status = Status::Error("503 · retrying".into());
+    }
+
+    pub(super) fn waiting_for_service(&self) -> bool {
+        self.retry_secs > 0 && self.sync_due.is_some_and(|at| at > Instant::now())
+    }
+
+    pub(super) fn defer_write(&mut self, error: &mstodo_api::Error) -> bool {
+        if matches!(error, mstodo_api::Error::Status(503)) {
+            self.unavailable();
+            return true;
+        }
+        error.is_offline()
+    }
+
     /// Reload everything. Quiet once synced: the status line keeps "Synced" meanwhile.
     pub fn sync(&mut self) {
         let Some(session) = self.session.clone() else {
@@ -65,38 +86,50 @@ impl State {
         if self.syncing {
             return;
         }
-        self.syncing = true;
         self.sync_due = None;
+        if !self.outbox.is_empty() {
+            return self.drain();
+        }
+        self.syncing = true;
         if !matches!(self.status, Status::Synced(_)) {
             self.status = Status::Syncing;
         }
         self.last_sync = Some(Timestamp::now());
         let previous = self.store.clone();
-        self.jobs.spawn(
-            move || session.load_all(&previous),
-            |app, result| {
-                app.syncing = false;
-                match result {
-                    Ok((mut store, failed)) => {
-                        // Edits still on their way would flash back to the server's old values.
-                        app.pending.reapply(&mut store);
-                        app.outbox.reapply(&mut store);
-                        app.store = store;
-                        app.status = if failed.is_empty() {
-                            Status::Synced(Timestamp::now())
-                        } else {
-                            // Their tasks are the old ones: say so, not "Synced".
-                            let msg = format!("Couldn't refresh {}", failed.join(", "));
-                            app.toast(msg.clone());
-                            Status::Error(msg)
-                        };
-                        app.fix_selection();
-                        app.save();
-                    }
-                    Err(e) => app.status = Status::Error(format!("Sync failed: {e}")),
-                }
-            },
-        );
+        self.jobs
+            .spawn(move || session.load_all(&previous), State::finish_sync);
+    }
+
+    fn finish_sync(&mut self, result: mstodo_api::Result<(mstodo_core::Store, Vec<String>)>) {
+        self.syncing = false;
+        // A concurrent edit may have received a 503 while the reload was in flight.
+        if self.waiting_for_service() {
+            return;
+        }
+        match result {
+            Ok((mut store, failed)) => {
+                self.retry_secs = 0;
+                // Edits still on their way would flash back to the server's old values.
+                self.pending.reapply(&mut store);
+                self.outbox.reapply(&mut store);
+                self.store = store;
+                self.status = if failed.is_empty() {
+                    Status::Synced(Timestamp::now())
+                } else {
+                    // Their tasks are the old ones: say so, not "Synced".
+                    let msg = format!("Couldn't refresh {}", failed.join(", "));
+                    self.toast(msg.clone());
+                    Status::Error(msg)
+                };
+                self.fix_selection();
+                self.save();
+            }
+            Err(mstodo_api::Error::Status(503)) => self.unavailable(),
+            Err(e) => {
+                self.retry_secs = 0;
+                self.status = Status::Error(format!("Sync failed: {e}"));
+            }
+        }
     }
 
     pub(super) fn save(&self) {
@@ -112,7 +145,7 @@ impl State {
 
     /// Nowhere to send changes right now (or something earlier still waits): keep them instead.
     pub(super) fn offline_mode(&self) -> bool {
-        self.session.is_none() || !self.outbox.is_empty()
+        self.session.is_none() || !self.outbox.is_empty() || self.waiting_for_service()
     }
 
     /// Keep a change for later: show it, write it to disk, send it when the server answers.
@@ -147,21 +180,7 @@ impl State {
         self.run(
             move |s| op.send(s),
             move |app, result| {
-                let done = match &result {
-                    Ok(_) => true,
-                    Err(e) if e.is_offline() => false,
-                    Err(e) => {
-                        log::warn!("outbox: dropping a change the server refused: {e}");
-                        // A gone target (404) is nothing to report: the change has no meaning now.
-                        if !matches!(e, mstodo_api::Error::Status(404)) {
-                            app.toast(format!("A change made offline was refused: {e}"));
-                        }
-                        true
-                    }
-                };
-                app.outbox.finish(done);
-                if !done {
-                    app.status = Status::Error("Offline".into());
+                if !app.finish_write(result.as_ref().err()) {
                     return;
                 }
                 match result {
@@ -185,6 +204,24 @@ impl State {
                 }
             },
         );
+    }
+
+    fn finish_write(&mut self, error: Option<&mstodo_api::Error>) -> bool {
+        if let Some(e) = error {
+            if self.defer_write(e) {
+                self.outbox.finish(false);
+                if e.is_offline() {
+                    self.status = Status::Error("Offline".into());
+                }
+                return false;
+            }
+            log::warn!("outbox: dropping a change the server refused: {e}");
+            if !matches!(e, mstodo_api::Error::Status(404)) {
+                self.toast(format!("A change made offline was refused: {e}"));
+            }
+        }
+        self.outbox.finish(true);
+        true
     }
 
     /// The server made `real` for `local`: swap it in the store, the queue and the UI's pointers.
@@ -239,7 +276,7 @@ impl State {
         match task {
             Some(task) if self.pending.is_busy(&task.id) || self.outbox.touches(&task.id) => {}
             Some(task) => self.store.upsert_task(task),
-            None if event.kind == "Setting" => {}
+            None if event.kind == "Setting" || self.waiting_for_service() => {}
             None => {
                 log::info!(
                     "realtime {} {:?}: no task to apply, reloading soon",
@@ -267,5 +304,41 @@ impl State {
         };
         let until = Instant::now() + Duration::from_millis(1500);
         self.frozen = Some((self.view.clone(), shown, until));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::{Jobs, scenes::demo};
+    use mstodo_api::Error;
+
+    #[test]
+    fn service_unavailable_preserves_cache_and_backs_off_until_recovery() {
+        let mut app = demo(Jobs::manual());
+        for secs in [15, 30, 60, 120, 240, 300, 300] {
+            app.sync_due = None;
+            app.finish_sync(Err(Error::Status(503)));
+            assert_eq!(app.retry_secs, secs);
+            assert!(app.waiting_for_service());
+            assert!(app.store.task("t1").is_some());
+        }
+        app.sync_due = None;
+        app.finish_sync(Ok((app.store.clone(), vec![])));
+        assert_eq!(app.retry_secs, 0);
+        assert!(matches!(app.status, Status::Synced(_)));
+    }
+
+    #[test]
+    fn service_unavailable_keeps_the_front_change_for_retry() {
+        let mut app = demo(Jobs::manual());
+        app.queue(Op::DeleteTask { task: "t1".into() });
+        app.outbox.start().unwrap();
+        assert!(!app.finish_write(Some(&Error::Status(503))));
+        assert!(app.waiting_for_service());
+        assert_eq!(app.outbox_len(), 1);
+        assert!(matches!(app.outbox.start(), Some(Op::DeleteTask {task}) if task == "t1"));
+        assert!(app.finish_write(Some(&Error::Status(404))));
+        assert_eq!(app.outbox_len(), 0);
     }
 }

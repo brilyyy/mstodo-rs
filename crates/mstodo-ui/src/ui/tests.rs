@@ -276,3 +276,173 @@ fn detail_motion_settles_and_respects_reduced_motion() {
         assert_eq!(pane.opacity, 1.);
     }
 }
+
+#[test]
+fn delete_targets_only_custom_lists_in_lists_mode() {
+    use crate::app::Confirm;
+    use rune::{Key, KeyEvent, Mods};
+    let mut state = demo(Jobs::manual());
+    let key = |key| KeyEvent {
+        key,
+        mods: Mods::default(),
+    };
+    let delete = key(Key::Delete);
+    state.on_key(&key(Key::Text("h".into())), false);
+    for view in [View::MyDay, View::Folder("inbox".into())] {
+        state.select_view(view);
+        state.cursor = Some("t1".into());
+        state.on_key(&delete, false);
+        assert_eq!(state.dialog, Dialog::None);
+    }
+    state.select_view(View::Folder("work".into()));
+    state.cursor = Some("t5".into());
+    assert!(!state.on_key(&delete, true));
+    let d = key(Key::Text("d".into()));
+    state.on_key(&d, false);
+    assert_eq!(state.dialog, Dialog::None);
+    state.on_key(&d, false);
+    let confirm = Dialog::Confirm(Confirm::DeleteList("work".into()));
+    assert_eq!(state.dialog, confirm);
+    let mut rt = window(state, (360., 480.));
+    rt.try_click("confirm-cancel").unwrap();
+    rt.state.on_key(&delete, false);
+    assert_eq!(rt.state.dialog, confirm);
+    rt.state.dialog = Dialog::None;
+    rt.state.on_key(&key(Key::Text("l".into())), false);
+    rt.state.on_key(&delete, false);
+    assert_eq!(
+        rt.state.dialog,
+        Dialog::Confirm(Confirm::DeleteTask("t5".into()))
+    );
+}
+
+#[test]
+fn delete_dialog_accepts_enter_and_cancels_on_escape() {
+    use crate::app::Confirm;
+    use rune::{Key, KeyEvent, Mods};
+    for action in [
+        Confirm::DeleteTask("t1".into()),
+        Confirm::DeleteList("work".into()),
+    ] {
+        for key in [Key::Escape, Key::Enter] {
+            let mut state = demo(Jobs::manual());
+            state.dialog = Dialog::Confirm(action.clone());
+            let mut rt = window(state, (360., 480.));
+            let cancel = key == Key::Escape;
+            rt.key(KeyEvent {
+                key,
+                mods: Mods::default(),
+            });
+            rt.frame(0.);
+            assert_eq!(rt.state.dialog, Dialog::None);
+            assert_eq!(rt.state.outbox_len(), usize::from(!cancel));
+            let exists = match &action {
+                Confirm::DeleteTask(id) => rt.state.store.task(id).is_some(),
+                Confirm::DeleteList(id) => rt.state.store.folder(id).is_some(),
+            };
+            assert_eq!(exists, cancel);
+        }
+    }
+}
+
+#[test]
+fn prefix_below_a_wrapped_title_still_filters_without_metadata() {
+    let mut state = demo(Jobs::manual());
+    state.select_view(View::Folder("work".into()));
+    let mut task = state.store.task("t6").unwrap().clone();
+    task.subject = "feat: UI bikin opponent sendiri + portrait untuk opponent custom".into();
+    state.store.upsert_task(task);
+    let mut rt = window(state, (420., 760.));
+    let elements = rt.elements();
+    let [x, y, _, h] = elements
+        .iter()
+        .find(|e| e.text.as_deref().is_some_and(|t| t.starts_with("UI bikin")))
+        .unwrap()
+        .rect;
+    let badge = elements
+        .iter()
+        .find(|e| e.key.as_deref() == Some("badge-t6"))
+        .unwrap();
+    assert_eq!(badge.rect[0], x);
+    assert!(badge.rect[1] >= y + h);
+    press(&mut rt, "badge-t6");
+    assert_eq!(rt.state.prefix_filter.as_deref(), Some("feat"));
+    assert!(rt.find("task-t5").is_none());
+}
+
+#[test]
+fn unbroken_task_names_wrap_before_the_star() {
+    let name = "winning_and_fouling_nine_ball_shots_leave_no_cue_ball";
+    for subject in [name.to_string(), format!("`{name}`")] {
+        let mut state = demo(Jobs::manual());
+        state.select_view(View::Folder("work".into()));
+        let mut task = state.store.task("t5").unwrap().clone();
+        task.subject = format!("ci: {subject}");
+        state.store.upsert_task(task);
+        let elements = window(state, (420., 760.)).elements();
+        let title = elements
+            .iter()
+            .find(|e| e.text.as_deref() == Some(subject.as_str()))
+            .unwrap();
+        let rect = |key: &str| {
+            elements
+                .iter()
+                .find(|e| e.key.as_deref() == Some(key))
+                .unwrap()
+                .rect
+        };
+        let [x, y, w, h] = title.rect;
+        assert!(h > 2. * rect("badge-t5")[3], "expected multiple lines");
+        assert!(x + w <= rect("star-t5")[0]);
+        assert!(y + h <= rect("badge-t5")[1]);
+    }
+}
+
+#[test]
+fn detail_editors_wrap_identifiers_without_changing_the_text() {
+    let name = "winning_and_fouling_nine_ball_shots_leave_no_cue_ball_after_the_final_shot";
+    for width in [360., 572., 1200.] {
+        let mut state = demo(Jobs::manual());
+        state.select_task("t1");
+        state.inputs.title.replace_text(name);
+        state.inputs.note.replace_text(name);
+        let rt = window(state, (width, 900.));
+        for key in ["title", "note"] {
+            assert!(
+                rt.text_line(key, 0).unwrap().next.is_some(),
+                "{key} at {width}"
+            );
+        }
+        assert_eq!(rt.state.inputs.title.text, name);
+        assert_eq!(rt.state.inputs.note.text, name);
+    }
+}
+
+#[test]
+fn list_headers_leave_space_above_the_task_counts() {
+    for view in [
+        View::MyDay,
+        View::Important,
+        View::Planned,
+        View::Folder("inbox".into()),
+        View::Folder("work".into()),
+    ] {
+        let mut state = demo(Jobs::manual());
+        state.select_view(view);
+        let vm = state.main_vm();
+        let elements = window(state, (360., 480.)).elements();
+        let title = elements
+            .iter()
+            .find(|e| e.key.as_deref() == Some("list-name") || e.text.as_ref() == Some(&vm.title))
+            .unwrap();
+        let counts = elements
+            .iter()
+            .find(|e| e.text.as_ref() == Some(&vm.subtitle))
+            .unwrap();
+        assert!(
+            counts.rect[1] >= title.rect[1] + title.rect[3] + 5.,
+            "{}",
+            vm.title
+        );
+    }
+}

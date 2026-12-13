@@ -81,7 +81,7 @@ Every action has a key, vim style: letter keys act on the list, and they type wh
 | `Ctrl+T` or `t` | Add to or remove from My Day |
 | `D` / `r` / `R` | Due date / reminder / repeat (opens the palette at those) |
 | `f` | Show only tasks with this task's prefix (`Esc` clears) |
-| `d d` or `Delete` | Delete the task |
+| `d d` or `Delete` | Delete the task, or the selected custom list in `LISTS` mode (`h`, then `j` / `k`). Press `Enter` to confirm or `Esc` to cancel. |
 | `Ctrl+1` … `9` | My Day, Important, Planned, then your lists |
 | `Ctrl+↑` `↓` | Previous or next list |
 | `Ctrl+R` or `F5` | Sync now |

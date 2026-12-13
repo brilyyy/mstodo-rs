@@ -25,7 +25,7 @@ fn meta_line(task: &TaskRow, look: &Look) -> El {
     rich(joined, spans)
         .font(look.ty.small)
         .color(look.pal.muted)
-        .wrap()
+        .wrap_anywhere()
 }
 
 fn task_row(task: &TaskRow, narrow: bool, look: &Look) -> El {
@@ -47,13 +47,17 @@ fn task_row(task: &TaskRow, narrow: bool, look: &Look) -> El {
     };
     let (done_id, star_id, detail_id, press_id) = (id.clone(), id.clone(), id.clone(), id.clone());
     let (done, important, selected) = (task.done, task.important, task.selected);
-    let mut body =
-        col()
-            .grow(1.)
-            .shrink()
-            .child(titles::title(&id, &task.subject, task.done, look));
-    if !task.meta.is_empty() {
-        body = body.child(meta_line(task, look));
+    let (title, tag) = titles::title(&id, &task.subject, done, look);
+    let mut body = col().grow(1.).shrink().min_w(0.).gap(3.).child(title);
+    if tag.is_some() || !task.meta.is_empty() {
+        let mut details = row().w_full().items_start().gap(8.);
+        if let Some(tag) = tag {
+            details = details.child(tag);
+        }
+        if !task.meta.is_empty() {
+            details = details.child(meta_line(task, look).grow(1.).shrink());
+        }
+        body = body.child(details);
     }
     let star = icon_button(
         format!("star-{id}"),
@@ -200,33 +204,27 @@ fn empty(vm: &Empty, can_add: bool, look: &Look) -> El {
 
 fn header(vm: &MainVm, state: &State, look: &Look) -> El {
     let pal = &look.pal;
-    let hash = icon(vm.icon, 24., pal.legible(pal.hue(vm.hue)));
-    let titled = match &vm.editable_list {
-        Some(_) => row().gap(8.).center_y().child(hash).child(
-            rune::text_input(&state.inputs.list_name, look.ty.big)
-                .key("list-name")
-                .label("List name")
-                .color(pal.fg)
-                .grow(1.)
-                .h(36.)
-                .single_line()
-                .py(((36. - look.ty.big.size * 1.25) / 2.).max(0.))
-                .on_edit(|s: &mut State| &mut s.inputs.list_name)
-                .on_submit(act(State::rename_list)),
-        ),
-        None => row().gap(8.).center_y().child(hash).child(
-            text(vm.title.clone())
-                .font(look.ty.big)
-                .color(pal.legible(pal.accent)),
-        ),
+    let title = if vm.editable_list.is_some() {
+        rune::text_input(&state.inputs.list_name, look.ty.big)
+            .key("list-name")
+            .label("List name")
+            .color(pal.fg)
+            .grow(1.)
+            .single_line()
+            .h((look.ty.big.size * 1.25).ceil())
+            .on_edit(|s: &mut State| &mut s.inputs.list_name)
+            .on_submit(act(State::rename_list))
+    } else {
+        text(vm.title.clone())
+            .font(look.ty.big)
+            .color(pal.legible(pal.accent))
     };
-    let mut head = row().w_full().gap(8.).center_y().child(
-        col().grow(1.).shrink().child(titled).child(
-            text(vm.subtitle.clone())
-                .font(look.ty.small)
-                .color(pal.muted),
-        ),
-    );
+    let mut head = row()
+        .w_full()
+        .gap(10.)
+        .center_y()
+        .child(icon(vm.icon, 24., pal.legible(pal.hue(vm.hue))))
+        .child(title);
     if let Some(list) = &vm.editable_list {
         let list = list.clone();
         head = head.child(icon_button(
@@ -238,7 +236,12 @@ fn header(vm: &MainVm, state: &State, look: &Look) -> El {
             act(move |s: &mut State| s.dialog = Dialog::Confirm(Confirm::DeleteList(list.clone()))),
         ));
     }
-    head
+    col().w_full().gap(6.).child(head).child(
+        text(vm.subtitle.clone())
+            .font(look.ty.small)
+            .color(pal.muted)
+            .wrap(),
+    )
 }
 
 pub fn main_column(state: &State, vm: &MainVm, narrow: bool, look: &Look) -> El {

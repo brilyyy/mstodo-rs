@@ -415,13 +415,23 @@ fn about(look: &Look) -> El {
     frame("about-dialog", look, None, 440., body)
 }
 
-fn confirm(what: &Confirm, look: &Look) -> El {
+fn confirm(state: &State, what: &Confirm, look: &Look) -> El {
+    let warning = match what {
+        Confirm::DeleteList(id) => state.store.folder(id).map(|folder| {
+            format!(
+                "“{}” and its tasks will be deleted. This can't be undone.",
+                folder.name
+            )
+        }),
+        Confirm::DeleteTask(_) => None,
+    };
     let body = col()
         .w_full()
         .gap(12.)
         .child(title_row(what.title(), look))
         .child(
-            text("This can't be undone.")
+            text(warning.unwrap_or_else(|| "This can't be undone.".into()))
+                .wrap()
                 .font(look.ty.small)
                 .color(look.pal.muted),
         )
@@ -430,9 +440,16 @@ fn confirm(what: &Confirm, look: &Look) -> El {
                 .w_full()
                 .gap(8.)
                 .justify_end()
-                .child(button("confirm-cancel", "Cancel", look, act(close)).autofocus())
+                .child(button("confirm-cancel", "Cancel (Esc)", look, act(close)))
                 .child(
-                    button("confirm-ok", "Delete", look, act(State::confirm_yes)).default_button(),
+                    button(
+                        "confirm-ok",
+                        "Delete (Enter)",
+                        look,
+                        act(State::confirm_yes),
+                    )
+                    .autofocus()
+                    .default_button(),
                 ),
         );
     frame("confirm-dialog", look, None, 380., body)
@@ -447,7 +464,7 @@ pub fn open(state: &State, look: &Look) -> Option<El> {
         Dialog::Settings => settings(state, look),
         Dialog::Help => help(look),
         Dialog::About => about(look),
-        Dialog::Confirm(what) => confirm(what, look),
+        Dialog::Confirm(what) => confirm(state, what, look),
     })
 }
 
